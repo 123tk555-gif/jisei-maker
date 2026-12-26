@@ -190,6 +190,22 @@ describe('エラー', () => {
     await expectError(await handlePortrait(post(), { timeoutMs: 20 }), 504, 'timeout');
   });
 
+  it('絵は時間がかかるので、120 秒までは待つ', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      const settled = vi.fn();
+      const response = POST(post()).finally(settled);
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(110_000);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expectError(await response, 504, 'timeout');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('句も引換券も、記録に出さない', async () => {
     const portraitToken = token();
     fetchMock.mockImplementation(async () =>
