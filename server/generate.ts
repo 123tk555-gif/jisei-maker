@@ -43,8 +43,11 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
       const reply = parseReply(text);
       if (isCare(reply)) return { kind: 'care' };
       const ku = parseKu(reply, request.personaId);
-      if (ku && !isSameVerse(ku.lines, request.previousLines))
-        return { ...ku, portraitToken: null };
+      const isRepeated = ku !== null && isSameVerse(ku.lines, request.previousLines);
+      if (ku && !isRepeated) return { ...ku, portraitToken: null };
+      // 中身には入力が含まれるおそれがあるので、理由だけを残す
+      const reason = reply === null ? 'JSON でない' : isRepeated ? '直前と同じ句' : '句の形が違う';
+      console.warn('AI の返事を使えない', { attempt, reason });
     }
   } catch (error) {
     // 深刻な悩みを入れた人に、案内が出ないことを防ぐ
