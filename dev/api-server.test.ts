@@ -33,6 +33,14 @@ it('顔の API も動かす。止めている間は 503 を返す', async () => 
   expect((await post('portrait', {})).status).toBe(503);
 });
 
+it('ほかのサイトから呼ばれたら断る（有料の API を使わせない）', async () => {
+  const call = (from: string) =>
+    fetch(`${origin}api/generate`, { method: 'POST', headers: { origin: from }, body: '{}' });
+  expect((await call('https://example.com')).status).toBe(403);
+  expect((await call('null')).status).toBe(403);
+  expect((await call(new URL(origin).origin)).status).toBe(400);
+});
+
 it('POST 以外は断る', async () => {
   expect((await fetch(`${origin}api/generate`)).status).toBe(405);
 });

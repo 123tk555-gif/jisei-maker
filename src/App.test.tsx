@@ -116,6 +116,13 @@ describe('入力', () => {
     expect(input()).toBeValid();
   });
 
+  it('貼り付けた文のタブや改行の文字は、サーバーに断られないよう空白にする', () => {
+    render(<App />);
+    submit('寝坊\t遅刻\u2028した');
+    expect(input()).toHaveValue('寝坊 遅刻 した');
+    expect(calls[0]!.body.worry).toBe('寝坊 遅刻 した');
+  });
+
   it('作っている間は、もう一度送れない', async () => {
     render(<App />);
     submit();
