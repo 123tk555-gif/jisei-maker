@@ -6,6 +6,6 @@ export default defineConfig({
     include: ['**/*.live.test.ts'],
     env: loadEnv('', process.cwd(), 'GEMINI_'),
     testTimeout: 25_000,
-    maxConcurrency: 8,
+    maxConcurrency: 12,
   },
 });

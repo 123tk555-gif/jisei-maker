@@ -38,6 +38,7 @@ interface SentBody {
   store: boolean;
   input: string;
   system_instruction: string;
+  response_format: { schema: { properties: object; required: string[] } };
   safety_settings: { type: string; threshold: string }[];
 }
 
@@ -213,6 +214,20 @@ describe('Google に送る中身', () => {
       'dangerous_content',
     ]);
     for (const setting of body.safety_settings) expect(setting.threshold).not.toBe('off');
+  });
+
+  it('句より先に、深刻さを判断させる', async () => {
+    fetchMock.mockResolvedValueOnce(aiReply(KU));
+    await POST(post());
+    const { schema } = (await sentBody()).body.response_format;
+    expect(Object.keys(schema.properties)).toEqual(['concern', 'kind', 'lines', 'expression']);
+    expect(schema.required).toContain('concern');
+  });
+
+  it('深刻さの見立ては、画面にも記録にも出さない', async () => {
+    fetchMock.mockResolvedValueOnce(aiReply({ concern: '兆しなし', ...KU }));
+    expect(await (await POST(post())).json()).toEqual({ ...KU, portraitToken: null });
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('モデルを環境変数で変えられる', async () => {
