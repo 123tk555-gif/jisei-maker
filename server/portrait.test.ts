@@ -185,6 +185,14 @@ describe('エラー', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('途中で止まった返事でも、続きを頼まない（2 枚分の費用をかけない）', async () => {
+    fetchMock.mockImplementation(async () =>
+      json(200, { id: 'i1', status: 'requires_continuation', continuation_token: 't', steps: [] }),
+    );
+    await expectError(await POST(post()), 502, 'portrait_failed');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('時間切れなら 504 を返す', async () => {
     fetchMock.mockImplementation(() => new Promise(() => {}));
     await expectError(await handlePortrait(post(), { timeoutMs: 20 }), 504, 'timeout');
