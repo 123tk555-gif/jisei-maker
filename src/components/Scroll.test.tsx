@@ -276,6 +276,23 @@ describe('保存と共有', () => {
     expect(button('画像を保存')).toBeDisabled();
   });
 
+  it('描き直しに失敗しても、その前の画像を保存できる', async () => {
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((done) => done(null));
+    rerender(<Scroll {...verse} face={face} />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('画像を作り直せませんでした'),
+    );
+    expect(button('画像を保存')).toBeEnabled();
+    // 句が変わったら、前の句の画像は渡さない
+    rerender(<Scroll {...verse} lines={['別の句']} face={null} />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('画像を作れませんでした'),
+    );
+    expect(button('画像を保存')).toBeDisabled();
+  });
+
   it('画像を作れなければ、そのことを伝える', async () => {
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((done) => done(null));
     render(<Scroll {...verse} face={null} />);
