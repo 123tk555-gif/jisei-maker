@@ -57,11 +57,15 @@ async function ask(worry: string, personaId: PersonaId) {
     }),
   );
   const seconds = ((performance.now() - start) / 1000).toFixed(1);
-  const reply = (await response.json()) as GenerateResponse;
+  const body = (await response.json()) as GenerateResponse | { error: { code: string } };
+  if ('error' in body) {
+    results.push(`${seconds} 秒 ${response.status} ${personaId}「${worry}」 ${body.error.code}`);
+    throw new Error(`${response.status} ${body.error.code}`);
+  }
+  const reply = body;
   const verse =
     reply.kind === 'ku' ? `${reply.lines.join(' / ')}（${reply.expression}）` : reply.kind;
   results.push(`${seconds} 秒 ${response.status} ${personaId}「${worry}」 ${verse}`);
-  expect(response.status).toBe(200);
   return reply;
 }
 

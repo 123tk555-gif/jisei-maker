@@ -273,6 +273,17 @@ describe('形の正しくない返事', () => {
     },
   );
 
+  it.each([
+    ['JSON でない', () => aiText(WORRY), 'JSON でない'],
+    ['行が長すぎる', () => aiReply({ ...KU, lines: [WORRY.repeat(3)] }), '句の形が違う'],
+  ])('%sことを、中身を出さずに記録する', async (_, bad, reason) => {
+    fetchMock.mockImplementation(async () => bad());
+    await POST(post());
+    const logged = JSON.stringify(log.mock.calls);
+    expect(logged).toContain(reason);
+    expect(logged).not.toContain(WORRY);
+  });
+
   it('「もう一句」で直前と同じ句が返ったら、1 回だけ作り直す', async () => {
     const again = { worry: WORRY, personaId: 'nobunaga', previousLines: KU.lines };
     const other = { ...KU, lines: ['遅刻とは', '戦の前の', '静けさよ'] };
