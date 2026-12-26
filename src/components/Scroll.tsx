@@ -21,7 +21,7 @@ interface ScrollProps {
 }
 
 /** 描き終えた掛け軸。どの中身を描いたものかも覚える */
-interface Drawn extends ScrollProps {
+interface Drawn extends Omit<ScrollProps, 'face'> {
   file: File | null;
   message: string;
 }
@@ -44,7 +44,7 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
       let message = '';
       if (face && !image) message = '顔の絵を表示できませんでした。';
       if (!file) message = '画像を作れませんでした。画面の写真で残してください。';
-      setDrawn({ personaId, lines, face, file, message });
+      setDrawn({ personaId, lines, file, message });
     };
 
     const prepare = async () => {
@@ -66,13 +66,11 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
     };
   }, [personaId, lines, face]);
 
-  /** 顔だけが変わったときは、描き直すまで今の掛け軸を見せておく */
+  /** 顔だけが変わったときは、描き直すまで今の掛け軸を見せ、保存も共有もできるままにする */
   const isVerseDrawn = drawn?.personaId === personaId && drawn.lines === lines;
-  const isLatest = isVerseDrawn && drawn.face === face;
-  const file = isLatest ? drawn.file : null;
-  let message = isLatest ? drawn.message : '';
-  if (!isVerseDrawn) message = '掛け軸を用意しています…';
-  else if (file && unsharedLines === lines) {
+  const file = isVerseDrawn ? drawn.file : null;
+  let message = isVerseDrawn ? drawn.message : '掛け軸を用意しています…';
+  if (file && unsharedLines === lines) {
     message = '共有できませんでした。画像を保存してから送ってください。';
   }
 
