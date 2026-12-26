@@ -33,6 +33,14 @@ npm run dev
 
 同じ確かめを、PR のたびに GitHub Actions でも流します。
 
+## 手元で遊ぶ
+
+1. `.env.example` を写して `.env.local` を作り、`GEMINI_API_KEY` に Gemini の鍵を入れる
+2. 顔も描かせるときは、`PORTRAIT_ENABLED=true` にし、`PORTRAIT_TOKEN_SECRET` に 32 文字以上のでたらめな文字を入れる（作り方は `.env.example` に書いてある）
+3. `npm run dev` を流し、出てきた `http://localhost:5173/` を開く
+
+`.env.local` を変えたら、`npm run dev` を止めて流し直します。**1 回につき、句は約 0.0075 ドル、顔は約 0.034 ドルかかります。**
+
 ## 本物の AI で試す
 
 `.env.example` を写して `.env.local` を作り、Gemini の鍵を入れてから流します。**有料の API を約 90 回呼びます**。

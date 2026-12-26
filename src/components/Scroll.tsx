@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { PERSONA_NAMES, type PersonaId } from '../../shared/personas';
-import type { PortraitResponse } from '../../shared/schema';
 import { loadScrollFonts } from '../lib/fonts';
 import {
   drawScroll,
@@ -17,7 +16,7 @@ const FONT_TIMEOUT_MS = 8_000;
 interface ScrollProps {
   personaId: PersonaId;
   lines: string[];
-  face: PortraitResponse | null;
+  face: HTMLImageElement | null;
 }
 
 /** 描き終えた掛け軸。どの中身を描いたものかも覚える */
@@ -38,14 +37,11 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   useEffect(() => {
     let isCurrent = true;
 
-    const draw = async (image: HTMLImageElement | null) => {
-      const file = await makeImage(canvasRef.current, { personaId, lines, face: image });
+    const draw = async () => {
+      const file = await makeImage(canvasRef.current, { personaId, lines, face });
       if (!isCurrent) return;
       setDrawn((previous) => {
-        if (file) {
-          const message = face && !image ? '顔の絵を表示できませんでした。' : '';
-          return { personaId, lines, file, message };
-        }
+        if (file) return { personaId, lines, file, message: '' };
         // 描き直しに失敗しても、同じ句の前の画像があれば、保存できるままにする
         const isSameVerse = previous?.personaId === personaId && previous.lines === lines;
         const oldFile = isSameVerse ? previous.file : null;
@@ -58,15 +54,12 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
 
     const prepare = async () => {
       const fonts = loadScrollFonts(scrollText(personaId, lines)).then(() => true);
-      const [image, hasFonts] = await Promise.all([
-        face && decodeFace(face),
-        Promise.race([fonts, wait(FONT_TIMEOUT_MS)]),
-      ]);
-      if (isCurrent) await draw(image);
+      const hasFonts = await Promise.race([fonts, wait(FONT_TIMEOUT_MS)]);
+      if (isCurrent) await draw();
       if (hasFonts) return;
       // 遅れて届いた字体で描き直す
       await fonts;
-      if (isCurrent) await draw(image);
+      if (isCurrent) await draw();
     };
 
     void prepare();
@@ -92,7 +85,7 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   };
 
   return (
-    <section aria-label="できた掛け軸">
+    <section className="scroll" aria-label="できた掛け軸">
       <canvas
         ref={canvasRef}
         width={SCROLL_WIDTH}
@@ -105,7 +98,8 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
           visibility: isVerseDrawn ? 'visible' : 'hidden',
         }}
       />
-      <figure>
+      {/* 掛け軸ができるまでと、画像にできなかったときは、文章で読めるようにする */}
+      <figure className={file ? 'visually-hidden' : undefined}>
         <blockquote>
           {lines.map((line, index) => (
             <p key={index}>{line}</p>
@@ -145,17 +139,6 @@ async function makeImage(
     return blob && new File([blob], `jisei-${content.personaId}.png`, { type: 'image/png' });
   } catch (error) {
     console.error('掛け軸を描けません', error);
-    return null;
-  }
-}
-
-async function decodeFace({ mimeType, data }: PortraitResponse): Promise<HTMLImageElement | null> {
-  const image = new Image();
-  image.src = `data:${mimeType};base64,${data}`;
-  try {
-    await image.decode();
-    return image;
-  } catch {
     return null;
   }
 }
