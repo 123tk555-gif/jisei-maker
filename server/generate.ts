@@ -5,8 +5,10 @@ import {
   type GenerateResponse,
 } from '../shared/schema.js';
 import { AppError, errorResponse, jsonResponse } from './errors.js';
-import { generateText, SafetyBlockedError } from './gemini.js';
+import { SafetyBlockedError } from './gemini-errors.js';
+import { generateText } from './gemini.js';
 import { buildInput, buildInstruction, replyFormat } from './prompt.js';
+import { isCare, parseReply } from './reply.js';
 
 /** 作り直しも含めた制限時間 */
 const TIMEOUT_MS = 20_000;
@@ -38,7 +40,7 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
         schema: replyFormat,
         timeoutMs: deadline - performance.now(),
       });
-      const reply = parseJson(text);
+      const reply = parseReply(text);
       if (isCare(reply)) return { kind: 'care' };
       const ku = parseKu(reply, request.personaId);
       if (ku) return { ...ku, portraitToken: null };
@@ -49,15 +51,4 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
     throw error;
   }
   throw new AppError('ai_invalid_response');
-}
-
-const isCare = (reply: unknown) =>
-  typeof reply === 'object' && reply !== null && 'kind' in reply && reply.kind === 'care';
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
 }
