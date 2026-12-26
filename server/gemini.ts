@@ -3,7 +3,26 @@ import { AppError, type ErrorCode } from './errors.js';
 
 const DEFAULT_TEXT_MODEL = 'gemini-3.8-flash';
 
-const SAFETY_CODES = new Set(['safety', 'prohibited_content', 'blocklist', 'jailbreak']);
+// エラーの種類の一覧：https://aistudio.google.com/docs/api-errors
+const SAFETY_CODES = new Set([
+  'safety',
+  'prohibited_content',
+  'blocklist',
+  'jailbreak',
+  'content_blocked',
+  'spii',
+]);
+
+/** AI が途中で作るのをやめた。もう一度頼めば作れることがある */
+const UNFINISHED_CODES = new Set([
+  'recitation',
+  'language',
+  'malformed_function_call',
+  'malformed_tool_call',
+  'unexpected_tool_call',
+  'too_many_tool_calls',
+  'missing_thought_signature',
+]);
 
 /** 初めの設定ではフィルターがオフなので、明示する */
 const SAFETY_SETTINGS = ['harassment', 'hate_speech', 'sexually_explicit', 'dangerous_content'].map(
@@ -20,7 +39,7 @@ interface TextRequest {
   signal: AbortSignal;
 }
 
-/** 文章モデルを 1 回呼び、返事の文章を返す */
+/** 文章モデルを 1 回呼び、返事の文章を返す。AI が作るのをやめたときは空の文字列を返す */
 export async function generateText({ instruction, input, schema, signal }: TextRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -44,21 +63,26 @@ export async function generateText({ instruction, input, schema, signal }: TextR
     return interaction.output_text ?? '';
   } catch (error) {
     if (signal.aborted) throw new AppError('timeout');
-    throw translateError(error);
+    const apiError = readApiError(error);
+    if (SAFETY_CODES.has(apiError.code)) throw new SafetyBlockedError();
+    if (UNFINISHED_CODES.has(apiError.code)) return '';
+    throw translateError(apiError);
   }
 }
 
-function translateError(error: unknown): Error {
-  const { status, code, message } = readApiError(error);
-  if (status === 400 && SAFETY_CODES.has(code)) return new SafetyBlockedError();
+function translateError({ status, code, message }: ReturnType<typeof readApiError>): AppError {
   // AI のエラー文には入力が含まれることがあるので、記録には状態と種類だけを残す
   console.error('Gemini のエラー', { status, code: /^\w{1,40}$/.test(code) ? code : 'unknown' });
   return new AppError(toErrorCode(status, message));
 }
 
 function toErrorCode(status: number | undefined, message: string): ErrorCode {
-  if (status === 429) return /prepay|credit|billing/i.test(message) ? 'not_ready' : 'busy';
+  // 残高切れは 402 で届くはずだが、429 で届くという報告もある。
+  // ふつうの回数の上限の文にも billing という語が入るので、前払い（prepay）だけを見る
+  if (status === 429) return /prepay/i.test(message) ? 'not_ready' : 'busy';
   if (status === 503) return 'busy';
+  if (status === 504) return 'timeout';
+  if (status === 409 || status === 499) return 'ai_unavailable';
   if (status !== undefined && status >= 400 && status < 500) return 'not_ready';
   return 'ai_unavailable';
 }
