@@ -64,7 +64,8 @@ describe('掛け軸を見せる', () => {
     let finish = () => {};
     load.mockReturnValue(new Promise((resolve) => (finish = () => resolve([]))));
     render(<Scroll {...verse} face={null} />);
-    expect(load.mock.calls[0]![1]).toContain(verse.lines.join(''));
+    const loaded = load.mock.calls.map(([, text]) => text).join('');
+    [...verse.lines.join('')].forEach((char) => expect(loaded).toContain(char));
     expect(draw).not.toHaveBeenCalled();
     expect(button('画像を保存')).toBeDisabled();
     await act(async () => finish());
@@ -77,6 +78,21 @@ describe('掛け軸を見せる', () => {
     render(<Scroll {...verse} face={null} />);
     await ready();
     expect(draw).toHaveBeenCalled();
+  });
+
+  it('一部の字体をすぐに読み込めなくても、残りの字体は待つ', async () => {
+    const finish: (() => void)[] = [];
+    load.mockImplementation((_, text) =>
+      text.includes('寝')
+        ? Promise.reject(new Error('network'))
+        : new Promise((resolve) => finish.push(() => resolve([]))),
+    );
+    render(<Scroll {...verse} face={null} />);
+    await act(async () => {});
+    expect(draw).not.toHaveBeenCalled();
+    await act(async () => finish.forEach((run) => run()));
+    await ready();
+    expect(draw).toHaveBeenCalledTimes(1);
   });
 
   it('字体が遅ければ先に描き、届いたら描き直して画像も作り直す', async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { toVerticalGlyphs } from './vertical';
 
 describe('縦書きの字の並べ方', () => {
@@ -46,6 +46,17 @@ describe('縦書きの字の並べ方', () => {
       false,
       true,
     ]);
+  });
+
+  it('字を分ける機能がない古いブラウザでも、1 字ずつ並べる', async () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
+    vi.resetModules();
+    try {
+      const old = await import('./vertical');
+      expect(old.toVerticalGlyphs('夢か\u3099').map(({ char }) => char)).toEqual(['夢', 'が']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('絵文字や、組み合わせてできた字を分けない', () => {
