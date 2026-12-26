@@ -87,7 +87,7 @@ describe('句を返す', () => {
     expect(await response.json()).toEqual({ kind: 'care' });
   });
 
-  it.each(['safety', 'prohibited_content', 'blocklist', 'jailbreak'])(
+  it.each(['safety', 'prohibited_content', 'blocklist', 'jailbreak', 'content_blocked', 'spii'])(
     'AI が安全上の理由（%s）で断ったら care を返す',
     async (code) => {
       fetchMock.mockResolvedValueOnce(aiError(400, code));
@@ -147,6 +147,17 @@ describe('形の正しくない返事', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each(['recitation', 'language', 'malformed_tool_call', 'unexpected_tool_call'])(
+    'AI が途中で作るのをやめたとき（%s）も、1 回だけ作り直す',
+    async (code) => {
+      fetchMock.mockResolvedValueOnce(aiError(400, code)).mockResolvedValueOnce(aiReply(KU));
+      expect((await POST(post())).status).toBe(200);
+      fetchMock.mockReset().mockImplementation(async () => aiError(400, code));
+      await expectError(await POST(post()), 502, 'ai_invalid_response');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('作り直しても正しくなければ 502 を返す', async () => {
     fetchMock.mockImplementation(async () => aiText('寝坊とは'));
     await expectError(await POST(post()), 502, 'ai_invalid_response');
@@ -180,6 +191,16 @@ describe('エラー', () => {
     [404, 'not_found', 'x', 500, 'not_ready'],
     [400, 'invalid_request', 'x', 500, 'not_ready'],
     [429, 'rate_limit_exceeded', 'x', 429, 'busy'],
+    [
+      429,
+      'quota_exceeded',
+      'You exceeded your current quota, please check your plan and billing details.',
+      429,
+      'busy',
+    ],
+    [409, 'aborted', 'x', 502, 'ai_unavailable'],
+    [499, 'cancelled', 'x', 502, 'ai_unavailable'],
+    [504, 'deadline_exceeded', 'x', 504, 'timeout'],
     [503, 'service_unavailable', 'x', 429, 'busy'],
     [500, 'internal_error', 'x', 502, 'ai_unavailable'],
   ])(
