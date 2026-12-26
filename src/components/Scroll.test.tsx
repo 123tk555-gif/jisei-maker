@@ -9,9 +9,8 @@ vi.mock('../lib/scroll', async (original) => ({
 }));
 
 const verse = { personaId: 'nobunaga' as const, lines: ['寝坊とは', '天下を夢に', '見た証'] };
-const face = { mimeType: 'image/jpeg', data: 'AAAA' };
+const face = new Image();
 const load = vi.fn<(font: string, text: string) => Promise<unknown>>();
-const decode = vi.fn<() => Promise<void>>();
 const draw = vi.mocked(drawScroll);
 const click = vi.fn();
 const share = vi.fn<(data: ShareData) => Promise<void>>();
@@ -26,10 +25,8 @@ function allowSharing(canShare: boolean) {
 beforeEach(() => {
   vi.resetAllMocks();
   load.mockResolvedValue([]);
-  decode.mockResolvedValue();
   share.mockResolvedValue();
   Object.defineProperty(document, 'fonts', { configurable: true, value: { load } });
-  HTMLImageElement.prototype.decode = decode;
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never);
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
     done(new Blob(['png'], { type: 'image/png' })),
@@ -114,7 +111,7 @@ describe('掛け軸を見せる', () => {
     expect(draw.mock.lastCall![1].face).toBeNull();
     rerender(<Scroll {...verse} face={face} />);
     await waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
-    expect(draw.mock.lastCall![1].face).toHaveProperty('src', 'data:image/jpeg;base64,AAAA');
+    expect(draw.mock.lastCall![1].face).toBe(face);
     await ready();
   });
 
@@ -139,19 +136,11 @@ describe('掛け軸を見せる', () => {
     allowSharing(true);
     const { container, rerender } = render(<Scroll {...verse} face={null} />);
     await ready();
-    decode.mockReturnValue(new Promise(() => {}));
+    load.mockReturnValue(new Promise(() => {}));
     rerender(<Scroll {...verse} face={face} />);
     expect(container.querySelector('canvas')).toBeVisible();
     expect(button('画像を保存')).toBeEnabled();
     expect(button('共有する')).toBeEnabled();
-  });
-
-  it('顔の絵が壊れていれば、句だけで描き、そのことを伝える', async () => {
-    decode.mockRejectedValue(new Error('broken'));
-    render(<Scroll {...verse} face={face} />);
-    await ready();
-    expect(draw.mock.lastCall![1].face).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('顔の絵を表示できませんでした');
   });
 
   it('前の句の準備があとから終わっても、新しい句を上書きしない', async () => {

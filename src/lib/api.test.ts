@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, requestPortrait, requestVerse } from './api';
 
 const fetchMock = vi.fn<typeof fetch>();
+const decode = vi.fn<() => Promise<void>>();
 const signal = new AbortController().signal;
 const worry = { worry: '寝坊した', personaId: 'nobunaga' as const };
 const ku = { kind: 'ku', lines: ['寝坊とは'], expression: 'proud', portraitToken: 't' };
@@ -17,6 +18,8 @@ const failure = async (promise: Promise<unknown>) => {
 
 beforeEach(() => {
   fetchMock.mockReset();
+  decode.mockReset().mockResolvedValue();
+  HTMLImageElement.prototype.decode = decode;
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
@@ -36,7 +39,9 @@ it('句を頼み、返事を受け取る', async () => {
 it('顔は、引換券だけを渡して頼む', async () => {
   const face = { mimeType: 'image/jpeg', data: 'AAAA' };
   fetchMock.mockResolvedValue(Response.json(face));
-  await expect(requestPortrait('t', signal)).resolves.toEqual(face);
+  const image = await requestPortrait('t', signal);
+  expect(image.src).toBe('data:image/jpeg;base64,AAAA');
+  expect(decode).toHaveBeenCalled();
   const [url, init] = fetchMock.mock.lastCall!;
   expect(url).toBe('/api/portrait');
   expect(JSON.parse(String(init!.body))).toEqual({ portraitToken: 't' });
@@ -67,6 +72,24 @@ describe('失敗したとき', () => {
   ])('成功でも、返事が%sなら失敗にする', async (_, reply) => {
     fetchMock.mockResolvedValue(reply());
     expect((await failure(requestVerse(worry))).message).toContain('うまくいきませんでした');
+  });
+
+  it.each([
+    [500, 'A server error has occurred', '準備中'],
+    [429, 'Too Many Requests', '混み合っています'],
+  ])(
+    '公開先が、似た形の JSON で %i を返しても、英語の文を出さない',
+    async (status, text, message) => {
+      const error = { code: String(status), message: text };
+      fetchMock.mockResolvedValue(Response.json({ error }, { status }));
+      expect((await failure(requestVerse(worry))).message).toContain(message);
+    },
+  );
+
+  it('絵を開けなければ失敗にする', async () => {
+    fetchMock.mockResolvedValue(Response.json({ mimeType: 'image/jpeg', data: 'AAAA' }));
+    decode.mockRejectedValue(new DOMException('x', 'EncodingError'));
+    expect((await failure(requestPortrait('t', signal))).message).toContain('絵を開けませんでした');
   });
 
   it('絵のデータがなければ失敗にする', async () => {

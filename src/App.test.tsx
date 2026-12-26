@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PortraitResponse } from '../shared/schema';
 import { App } from './App';
 
 /** 掛け軸を描くところは、別のテストで確かめる */
 vi.mock('./components/Scroll', () => ({
-  Scroll: ({ lines, face }: { lines: string[]; face: PortraitResponse | null }) => (
+  Scroll: ({ lines, face }: { lines: string[]; face: HTMLImageElement | null }) => (
     <section aria-label="できた掛け軸">
-      {lines.join('／')} 顔={face?.data ?? 'なし'}
+      {lines.join('／')} 顔={face?.src.split(',')[1] ?? 'なし'}
     </section>
   ),
 }));
@@ -45,6 +44,7 @@ async function showVerse(lines = ['最初の句'], token: string | null = 'token
 
 beforeEach(() => {
   calls = [];
+  HTMLImageElement.prototype.decode = async () => {};
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
     return new Promise<Response>((resolve) => {
       calls.push({
@@ -185,6 +185,15 @@ describe('句と顔', () => {
     ]);
     await latest('/api/portrait').reply(200, { mimeType: 'image/jpeg', data: 'FACE' });
     expect(scroll()).toHaveTextContent('顔=FACE');
+  });
+
+  it('届いた絵を開けなければ、顔だけもう一度試せる', async () => {
+    HTMLImageElement.prototype.decode = () => Promise.reject(new Error('broken'));
+    await showVerse();
+    await latest('/api/portrait').reply(200, { mimeType: 'image/jpeg', data: 'BAD' });
+    expect(scroll()).toHaveTextContent('最初の句 顔=なし');
+    expect(screen.queryByText('顔が入りました。')).toBeNull();
+    expect(button('顔をもう一度描く')).toBeInTheDocument();
   });
 
   it.each([
