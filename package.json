@@ -20,6 +20,8 @@
     "test:live:portrait": "vitest run --config vitest.live.config.ts portrait.live"
   },
   "dependencies": {
+    "@fontsource/shippori-mincho": "^6.0.0",
+    "@fontsource/yuji-syuku": "^6.0.0",
     "@google/genai": "^3.12.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
