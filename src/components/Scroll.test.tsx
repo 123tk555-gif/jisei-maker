@@ -1,0 +1,179 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { drawScroll } from '../lib/scroll';
+import { Scroll } from './Scroll';
+
+vi.mock('../lib/scroll', async (original) => ({
+  ...(await original<typeof import('../lib/scroll')>()),
+  drawScroll: vi.fn(),
+}));
+
+const verse = { personaId: 'nobunaga' as const, lines: ['寝坊とは', '天下を夢に', '見た証'] };
+const face = { mimeType: 'image/jpeg', data: 'AAAA' };
+const load = vi.fn<(font: string, text: string) => Promise<unknown>>();
+const decode = vi.fn<() => Promise<void>>();
+const draw = vi.mocked(drawScroll);
+const click = vi.fn();
+const share = vi.fn<(data: ShareData) => Promise<void>>();
+
+const button = (name: string) => screen.getByRole('button', { name });
+const ready = () => waitFor(() => expect(button('画像を保存')).toBeEnabled());
+
+function allowSharing(canShare: boolean) {
+  Object.assign(navigator, { share, canShare: () => canShare });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  load.mockResolvedValue([]);
+  decode.mockResolvedValue();
+  share.mockResolvedValue();
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load } });
+  HTMLImageElement.prototype.decode = decode;
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
+    done(new Blob(['png'], { type: 'image/png' })),
+  );
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    click(this.download, this.href);
+  });
+  URL.createObjectURL = vi.fn(() => 'blob:scroll');
+  URL.revokeObjectURL = vi.fn();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  Reflect.deleteProperty(navigator, 'share');
+  Reflect.deleteProperty(navigator, 'canShare');
+  Reflect.deleteProperty(document, 'fonts');
+});
+
+describe('掛け軸を見せる', () => {
+  it('句と人物の名前を、読み上げられる文章でも置く', async () => {
+    render(<Scroll {...verse} face={null} />);
+    const text = screen.getByRole('blockquote');
+    verse.lines.forEach((line) => expect(text).toHaveTextContent(line));
+    expect(screen.getByText('織田信長（風）')).toBeInTheDocument();
+    await ready();
+  });
+
+  it('句に使う字の字体を読み込んでから描く', async () => {
+    let finish = () => {};
+    load.mockReturnValue(new Promise((resolve) => (finish = () => resolve([]))));
+    render(<Scroll {...verse} face={null} />);
+    expect(load.mock.calls[0]![1]).toContain(verse.lines.join(''));
+    expect(draw).not.toHaveBeenCalled();
+    expect(button('画像を保存')).toBeDisabled();
+    await act(async () => finish());
+    await ready();
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('字体を読み込めなくても描く', async () => {
+    load.mockRejectedValue(new Error('network'));
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    expect(draw).toHaveBeenCalled();
+  });
+
+  it('字体がいつまでも届かなければ、待つのをやめて描く', async () => {
+    vi.useFakeTimers();
+    load.mockReturnValue(new Promise(() => {}));
+    render(<Scroll {...verse} face={null} />);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(draw).toHaveBeenCalled();
+  });
+
+  it('顔が届いたら描き足す', async () => {
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    expect(draw.mock.lastCall![1].face).toBeNull();
+    rerender(<Scroll {...verse} face={face} />);
+    await waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
+    expect(draw.mock.lastCall![1].face).toHaveProperty('src', 'data:image/jpeg;base64,AAAA');
+    await ready();
+  });
+
+  it('顔の絵が壊れていれば、句だけで描き、そのことを伝える', async () => {
+    decode.mockRejectedValue(new Error('broken'));
+    render(<Scroll {...verse} face={face} />);
+    await ready();
+    expect(draw.mock.lastCall![1].face).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('顔の絵を表示できませんでした');
+  });
+
+  it('前の句の準備があとから終わっても、新しい句を上書きしない', async () => {
+    const finish: (() => void)[] = [];
+    load.mockImplementation(() => new Promise((resolve) => finish.push(() => resolve([]))));
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    const old = finish.splice(0);
+    rerender(<Scroll {...verse} lines={['別の句']} face={null} />);
+    await act(async () => finish.forEach((run) => run()));
+    await ready();
+    await act(async () => old.forEach((run) => run()));
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(draw.mock.lastCall![1].lines).toEqual(['別の句']);
+  });
+});
+
+describe('保存と共有', () => {
+  it('PNG の画像として保存する', async () => {
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    fireEvent.click(button('画像を保存'));
+    expect(click).toHaveBeenCalledWith('jisei-nobunaga.png', 'blob:scroll');
+  });
+
+  it('共有できる端末では、画像だけを渡す（URL は入れない）', async () => {
+    allowSharing(true);
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    fireEvent.click(button('共有する'));
+    const data = share.mock.lastCall![0];
+    expect(Object.keys(data)).toEqual(['files']);
+    expect(data.files![0]).toMatchObject({ name: 'jisei-nobunaga.png', type: 'image/png' });
+  });
+
+  it('共有できない端末では、保存だけを出す', async () => {
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    expect(screen.queryByRole('button', { name: '共有する' })).toBeNull();
+  });
+
+  it('画像を共有できない端末でも、保存だけを出す', async () => {
+    allowSharing(false);
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    expect(screen.queryByRole('button', { name: '共有する' })).toBeNull();
+  });
+
+  it('共有をやめたときは、何も言わない', async () => {
+    allowSharing(true);
+    share.mockRejectedValue(new DOMException('cancel', 'AbortError'));
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('共有する')));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('共有に失敗したら、保存を勧める', async () => {
+    allowSharing(true);
+    share.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('共有する')));
+    expect(screen.getByRole('status')).toHaveTextContent('共有できませんでした');
+  });
+
+  it('画像を作れなければ、そのことを伝える', async () => {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((done) => done(null));
+    render(<Scroll {...verse} face={null} />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('画像を作れませんでした'),
+    );
+    expect(button('画像を保存')).toBeDisabled();
+  });
+});
