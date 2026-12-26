@@ -102,9 +102,17 @@ async function callGemini(request: GeminiRequest, timeoutMs: number) {
   }
   const call = new GoogleGenAI({ apiKey }).interactions.create(
     // 初めの設定では Google 側に保存されるため、必ず止める
-    { ...request, stream: false, store: false, safety_settings: SAFETY_SETTINGS },
+    {
+      ...request,
+      stream: false,
+      store: false,
+      safety_settings: SAFETY_SETTINGS,
+      // 途中で止まった返事の続きを、SDK が自動で頼むと費用が増えるため止める
+      automatic_continuation: false,
+    },
     // こちらの打ち切りのあと、SDK に通信も閉じさせる（下の理由で、閉じられないこともある）
-    { timeout_ms: timeoutMs + 50, retries: { strategy: 'none' } },
+    // 整数でなかったり負だったりすると、SDK は送る前に失敗する
+    { timeout_ms: Math.max(Math.ceil(timeoutMs), 0) + 50, retries: { strategy: 'none' } },
   );
   try {
     const interaction = await withTimeout(call, timeoutMs);
