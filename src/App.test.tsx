@@ -138,9 +138,23 @@ describe('句と顔', () => {
     expect(screen.queryByText(/顔を描いています/)).toBeNull();
   });
 
-  it('句ができたら、結果の見出しへ移る', async () => {
+  it('句ができたら、結果の見出しへ移り、掛け軸が見えるところまで動かす', async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
     await showVerse();
-    expect(screen.getByRole('heading', { name: '詠み上げた一句' })).toHaveFocus();
+    const heading = screen.getByRole('heading', { name: '詠み上げた一句' });
+    expect(heading).toHaveFocus();
+    expect(scrollIntoView.mock.contexts).toEqual([heading]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    await latest('/api/portrait').reply(200, { mimeType: 'image/jpeg', data: 'FACE' });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    scrollIntoView.mockRestore();
+  });
+
+  it('できたことは読み上げだけで伝え、掛け軸に重ねない', async () => {
+    await showVerse();
+    expect(screen.getByText('句ができました。')).toHaveClass('visually-hidden');
+    fireEvent.click(button('もう一句'));
+    expect(screen.getByText('句を詠んでいます…')).not.toHaveClass('visually-hidden');
   });
 
   it('次の出来事を書いている途中なら、入力の欄から動かさない', async () => {
