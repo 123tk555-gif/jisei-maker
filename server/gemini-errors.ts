@@ -35,24 +35,54 @@ interface RawError {
   message?: unknown;
 }
 
+/** 状態コードが付かないエラー（成功の返事の中のもの）の、種類と状態コードの対応 */
+const STATUS_BY_CODE = new Map([
+  ['invalid_request', 400],
+  ['failed_precondition', 400],
+  ['parameter_unknown', 400],
+  ['authentication', 401],
+  ['payment_required', 402],
+  ['permission_denied', 403],
+  ['not_found', 404],
+  ['model_not_found', 404],
+  ['rate_limit_exceeded', 429],
+  ['quota_exceeded', 429],
+  ['too_many_requests', 429],
+  ['service_unavailable', 503],
+  ['deadline_exceeded', 504],
+  // 手順のエラーの種類は、google.rpc.Code の数字で届く
+  ['3', 400],
+  ['4', 504],
+  ['5', 404],
+  ['7', 403],
+  ['8', 429],
+  ['9', 400],
+  ['14', 503],
+  ['16', 401],
+]);
+
 /** どの形で届いたエラーも、同じ読み方で種類をそろえる */
-function normalize(raw: RawError, status?: number): GeminiError {
+function normalize(raw: RawError, httpStatus?: number): GeminiError {
   const message = String(raw.message ?? '');
   // 種類が URI で届くことがあるので、最後の部分だけを見る
   const code = String(raw.code ?? '')
     .split('/')
     .at(-1)!
     .toLowerCase();
-  // 種類が数字だけか空のときに限り、文から見分ける。
-  // 設定の間違いの文にも safety や blocked という語が入るため、それ以外では推測しない
+  const status = httpStatus ?? STATUS_BY_CODE.get(code);
+  // 種類が数字だけか空で、理由が分からないときに限り、文から見分ける
   const canGuess = /^\d*$/.test(code) && (status === undefined || status === 400);
   return { status, code: (canGuess && guessCode(message)) || code, message };
 }
 
+/**
+ * 止められたとはっきり書いてある文だけを見分ける。
+ * 設定の間違いの文にも、safety_settings や generativelanguage のような語が入るため、語だけでは決めない。
+ */
 function guessCode(message: string): string | undefined {
-  if (/recitation/i.test(message)) return 'recitation';
-  if (/language/i.test(message)) return 'language';
-  if (/safety|prohibited|blocked/i.test(message)) return 'safety';
+  if (/blocked .*recitation/i.test(message)) return 'recitation';
+  if (/^input blocked|blocked .*(safety|prohibited|harmful|policy)/i.test(message)) return 'safety';
+  if (/unsupported language/i.test(message)) return 'language';
   return undefined;
 }
 

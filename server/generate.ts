@@ -43,7 +43,8 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
       const reply = parseReply(text);
       if (isCare(reply)) return { kind: 'care' };
       const ku = parseKu(reply, request.personaId);
-      if (ku) return { ...ku, portraitToken: null };
+      if (ku && !isSameVerse(ku.lines, request.previousLines))
+        return { ...ku, portraitToken: null };
     }
   } catch (error) {
     // 深刻な悩みを入れた人に、案内が出ないことを防ぐ
@@ -52,3 +53,6 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
   }
   throw new AppError('ai_invalid_response');
 }
+
+const isSameVerse = (lines: string[], previousLines: string[] = []) =>
+  lines.join('\n') === previousLines.join('\n');
