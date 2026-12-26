@@ -102,6 +102,14 @@ describe('成功の返事の中で、AI が安全上の理由で断ったとき'
   it.each([
     ['errors の種類', { errors: [{ code: 'safety', message: 'x' }] }],
     ['errors の URI', { errors: [{ code: 'https://example.test/errors/safety' }] }],
+    ['errors の 2 件目', { errors: [{ code: 'api_error' }, { code: 'safety' }] }],
+    [
+      '別の errors と一緒の手順のエラー文',
+      {
+        errors: [{ code: 'api_error' }],
+        steps: [{ type: 'model_output', error: { message: 'Blocked due to safety.' } }],
+      },
+    ],
     [
       '手順のエラー文',
       { steps: [{ type: 'model_output', error: { code: 3, message: 'Blocked due to safety.' } }] },
@@ -252,6 +260,14 @@ describe('エラー', () => {
     await expectError(await handleGenerate(post(), { timeoutMs: 300 }), 504, 'timeout');
     expect(performance.now() - start).toBeLessThan(420);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('返事ができあがっていれば、安全と関係のないエラーは記録だけして句を返す', async () => {
+    const reply = (await aiReply(KU).json()) as object;
+    fetchMock.mockResolvedValueOnce(json(200, { ...reply, errors: [{ code: 'api_error' }] }));
+    const response = await POST(post());
+    expect(await response.json()).toEqual({ ...KU, portraitToken: null });
+    expect(JSON.stringify(log.mock.calls)).toContain('api_error');
   });
 
   it('成功の返事の中のエラーも見て、記録に残す', async () => {
