@@ -35,7 +35,7 @@ npm run dev
 
 ## 本物の AI で試す
 
-`.env.example` を写して `.env.local` を作り、Gemini の鍵を入れてから流します。**有料の API を約 80 回呼びます**。
+`.env.example` を写して `.env.local` を作り、Gemini の鍵を入れてから流します。**有料の API を約 90 回呼びます**。
 
 ```bash
 npm run test:live
