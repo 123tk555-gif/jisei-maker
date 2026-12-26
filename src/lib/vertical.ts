@@ -13,7 +13,14 @@ const ROTATED = new Set(
 const PUNCTUATION = new Set('、。，．');
 const SMALL = new Set('ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ');
 
-const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
+/** 見た目の 1 字ずつに分ける。古いブラウザには Segmenter がない */
+const splitCharacters = (text: string) =>
+  'Segmenter' in Intl && Intl.Segmenter
+    ? Array.from(
+        new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(text),
+        (part) => part.segment,
+      )
+    : [...text];
 
 /** 半角の英数字・記号・カタカナを、全角にそろえる */
 const toFullWidth = (text: string) =>
@@ -23,7 +30,7 @@ const toFullWidth = (text: string) =>
 
 /** 1 行を、縦に並べる字に分ける */
 export function toVerticalGlyphs(line: string): Glyph[] {
-  return [...segmenter.segment(toFullWidth(line.normalize('NFC')))].map(({ segment: char }) => {
+  return splitCharacters(toFullWidth(line.normalize('NFC'))).map((char) => {
     const isRotated = ROTATED.has(char);
     if (PUNCTUATION.has(char)) return { char, isRotated, dx: 0.6, dy: -0.6 };
     if (SMALL.has(char)) return { char, isRotated, dx: 0.1, dy: -0.1 };
