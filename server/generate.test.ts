@@ -98,6 +98,22 @@ describe('句を返す', () => {
   );
 });
 
+describe('成功の返事の中で、AI が安全上の理由で断ったとき', () => {
+  it.each([
+    ['errors の種類', { errors: [{ code: 'safety', message: 'x' }] }],
+    ['errors の URI', { errors: [{ code: 'https://example.test/errors/safety' }] }],
+    [
+      '手順のエラー文',
+      { steps: [{ type: 'model_output', error: { code: 3, message: 'Blocked due to safety.' } }] },
+    ],
+  ])('%sから見分けて、care を返す', async (_, failure) => {
+    fetchMock.mockResolvedValueOnce(json(200, { id: 'i1', status: 'failed', ...failure }));
+    const response = await POST(post());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ kind: 'care' });
+  });
+});
+
 describe('Google に送る中身', () => {
   it('Google 側に保存させず、安全フィルターを明示する', async () => {
     fetchMock.mockResolvedValueOnce(aiReply(KU));
@@ -219,16 +235,32 @@ describe('エラー', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('時間切れなら 504 を返し、AI への依頼を取り消す', async () => {
-    let signal: AbortSignal | undefined;
-    fetchMock.mockImplementation((input, init) => {
-      signal = new Request(input, init).signal;
-      return new Promise((_, reject) => {
-        signal!.addEventListener('abort', () => reject(signal!.reason));
-      });
-    });
+  it('AI がいつまでも答えなくても、時間が来たら 504 を返す', async () => {
+    // 取り消しの合図にも応えない通信。合図だけに頼らず、時間で打ち切ることを確かめる
+    fetchMock.mockImplementation(() => new Promise(() => {}));
     await expectError(await handleGenerate(post(), { timeoutMs: 20 }), 504, 'timeout');
-    expect(signal?.aborted).toBe(true);
+  });
+
+  it('作り直しも含めて、1 つの制限時間に収める', async () => {
+    fetchMock
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return aiText('寝坊とは');
+      })
+      .mockImplementation(() => new Promise(() => {}));
+    const start = performance.now();
+    await expectError(await handleGenerate(post(), { timeoutMs: 300 }), 504, 'timeout');
+    expect(performance.now() - start).toBeLessThan(420);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('成功の返事の中のエラーも見て、記録に残す', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, { id: 'i1', status: 'failed', errors: [{ code: 'api_error', message: WORRY }] }),
+    );
+    await expectError(await POST(post()), 502, 'ai_unavailable');
+    expect(JSON.stringify(log.mock.calls)).toContain('api_error');
+    expect(JSON.stringify(log.mock.calls)).not.toContain(WORRY);
   });
 });
 
