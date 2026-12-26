@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('GEMINI_API_KEY', KEY);
   vi.stubEnv('GEMINI_TEXT_MODEL', undefined);
+  vi.stubEnv('PORTRAIT_ENABLED', undefined);
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(console, method).mockImplementation(log);
   }
@@ -73,7 +74,7 @@ afterEach(() => {
 });
 
 describe('句を返す', () => {
-  it('句と表情を返す。顔を描く機能がまだないので、引換券は null にする', async () => {
+  it('句と表情を返す。顔を描く機能を止めている間は、引換券を null にする', async () => {
     fetchMock.mockResolvedValueOnce(aiReply(KU));
     const response = await POST(post());
     expect(response.status).toBe(200);

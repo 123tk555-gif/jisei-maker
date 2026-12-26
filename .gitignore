@@ -26,3 +26,6 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# 本物の AI で試した絵
+live-output/

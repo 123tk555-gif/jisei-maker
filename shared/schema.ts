@@ -26,14 +26,18 @@ export const generateRequestSchema = z.object({
 });
 export type GenerateRequest = z.infer<typeof generateRequestSchema>;
 
-const kuSchema = z.object({
-  kind: z.literal('ku'),
-  lines: linesSchema,
-  expression: z.enum(EXPRESSIONS),
-});
+const verseFields = { lines: linesSchema, expression: z.enum(EXPRESSIONS) };
+
+/** 顔を描くのに要る、句と人物と表情 */
+export const kuFields = { ...verseFields, personaId: z.enum(PERSONA_IDS) };
+
+const kuSchema = z.object({ kind: z.literal('ku'), ...verseFields });
 export type Ku = z.infer<typeof kuSchema>;
 
 export type GenerateResponse = (Ku & { portraitToken: string | null }) | { kind: 'care' };
+
+export const portraitRequestSchema = z.object({ portraitToken: z.string().max(4000) });
+export type PortraitResponse = { mimeType: string; data: string };
 
 /** AI の返事が決めた形の句なら返し、違えば null を返す */
 export function parseKu(value: unknown, personaId: PersonaId): Ku | null {

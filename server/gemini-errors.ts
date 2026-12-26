@@ -21,6 +21,15 @@ const UNFINISHED_CODES = new Set([
   'missing_thought_signature',
 ]);
 
+/** 画像モデルが、描くのを断ったか、描けなかった */
+const IMAGE_REFUSAL_CODES = new Set([
+  'image_safety',
+  'image_prohibited_content',
+  'image_recitation',
+  'image_other',
+  'no_image',
+]);
+
 /** AI が安全上の理由で断った */
 export class SafetyBlockedError extends Error {}
 
@@ -105,6 +114,10 @@ export function readEmbeddedErrors(interaction: {
 }
 
 export const isSafetyError = ({ code }: GeminiError) => SAFETY_CODES.has(code);
+
+/** 顔を描くとき、設定の間違いや混雑ではなく、AI が作るのをやめたエラーか */
+export const isRefusal = ({ code }: GeminiError) =>
+  SAFETY_CODES.has(code) || UNFINISHED_CODES.has(code) || IMAGE_REFUSAL_CODES.has(code);
 
 export function logGeminiError({ status, code }: GeminiError) {
   // AI のエラー文には入力が含まれることがあるので、記録には状態と種類だけを残す
