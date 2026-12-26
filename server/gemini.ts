@@ -59,21 +59,35 @@ export async function generateText({ instruction, input, schema, timeoutMs }: Te
           generation_config: { thinking_level: 'low' },
           safety_settings: SAFETY_SETTINGS,
         },
-        // こちらの打ち切りのすぐあとに、SDK に通信も閉じさせる
+        // こちらの打ち切りのあと、SDK に通信も閉じさせる（下の理由で、閉じられないこともある）
         { timeout_ms: timeoutMs + 50, retries: { strategy: 'none' } },
       ),
       timeoutMs,
     );
-    const failure = findFailure(interaction);
-    if (failure) throw failure;
-    return interaction.output_text ?? '';
+    const errors = findErrors(interaction);
+    const text = interaction.output_text ?? '';
+    if (errors.length === 0) return text;
+    if (interaction.status === 'completed' && text && !errors.some(isSafetyError)) {
+      errors.forEach(logApiError);
+      return text;
+    }
+    return handleApiErrors(errors);
   } catch (error) {
-    if (error instanceof AppError) throw error;
-    const apiError = readApiError(error);
-    if (SAFETY_CODES.has(apiError.code)) throw new SafetyBlockedError();
-    if (UNFINISHED_CODES.has(apiError.code)) return '';
-    throw translateError(apiError);
+    if (error instanceof AppError || error instanceof SafetyBlockedError) throw error;
+    return handleApiErrors([readApiError(error)]);
   }
+}
+
+const isSafetyError = ({ code }: ApiErrorInfo) => SAFETY_CODES.has(code);
+
+/** もう一度頼めば作れそうなら空の文字列を返し、そうでなければ例外を投げる */
+function handleApiErrors(errors: ApiErrorInfo[]): string {
+  // ほかのエラーに紛れて、相談の案内が出ないことを防ぐため、先に全件から探す
+  if (errors.some(isSafetyError)) throw new SafetyBlockedError();
+  errors.forEach(logApiError);
+  const [{ status, code, message }] = errors as [ApiErrorInfo];
+  if (UNFINISHED_CODES.has(code)) return '';
+  throw new AppError(toErrorCode(status, message));
 }
 
 /**
@@ -97,25 +111,33 @@ interface InteractionResult {
   steps?: object[];
 }
 
-/** 成功（200）の返事の中に入っているエラーを、ふつうのエラーと同じ形で取り出す */
-function findFailure({ errors, steps }: InteractionResult) {
-  const [error] = errors ?? [];
+/** 成功（200）の返事の中に入っているエラーを、すべて取り出す */
+function findErrors({ errors = [], steps = [] }: InteractionResult): ApiErrorInfo[] {
   // 種類が URI で届くことがあるので、最後の部分だけを見る
-  if (error) return { error: { ...error, code: error.code?.split('/').at(-1) } };
-  for (const step of steps ?? []) {
-    const { error: stepError } = step as { error?: { message?: string } };
-    if (!stepError) continue;
+  const fromErrors = errors.map(({ code = '', message = '' }) => ({
+    code: code.split('/').at(-1) ?? '',
+    message,
+  }));
+  const fromSteps = steps.flatMap((step) => {
+    const { error } = step as { error?: { message?: string } };
+    if (!error) return [];
+    const { message = '' } = error;
     // こちらの code は数字だけで理由が分からないので、文から見分ける
-    const isSafety = /safety|prohibited|blocked/i.test(stepError.message ?? '');
-    return { error: { code: isSafety ? 'safety' : 'step_error' } };
-  }
-  return null;
+    const isSafety = /safety|prohibited|blocked/i.test(message);
+    return [{ code: isSafety ? 'safety' : 'step_error', message }];
+  });
+  return [...fromErrors, ...fromSteps];
 }
 
-function translateError({ status, code, message }: ReturnType<typeof readApiError>): AppError {
+interface ApiErrorInfo {
+  status?: number | undefined;
+  code: string;
+  message: string;
+}
+
+function logApiError({ status, code }: ApiErrorInfo) {
   // AI のエラー文には入力が含まれることがあるので、記録には状態と種類だけを残す
   console.error('Gemini のエラー', { status, code: /^\w{1,40}$/.test(code) ? code : 'unknown' });
-  return new AppError(toErrorCode(status, message));
 }
 
 function toErrorCode(status: number | undefined, message: string): ErrorCode {
@@ -129,7 +151,7 @@ function toErrorCode(status: number | undefined, message: string): ErrorCode {
   return 'ai_unavailable';
 }
 
-function readApiError(error: unknown) {
+function readApiError(error: unknown): ApiErrorInfo {
   const { status, error: body } = (error ?? {}) as { status?: unknown; error?: unknown };
   const outer = (body ?? {}) as { error?: unknown };
   const detail = (outer.error ?? outer) as { code?: unknown; message?: unknown };
