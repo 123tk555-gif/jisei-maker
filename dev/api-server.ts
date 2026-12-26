@@ -22,6 +22,7 @@ export const apiServer = (): Plugin => ({
       };
       if (!ROUTES.has(path)) return send(new Response(null, { status: 404 }));
       if (incoming.method !== 'POST') return send(new Response(null, { status: 405 }));
+      if (!isSameOrigin(incoming)) return send(new Response(null, { status: 403 }));
       try {
         const { POST } = (await server.ssrLoadModule(`/api${path}.ts`)) as {
           POST: (request: Request) => Promise<Response>;
@@ -34,6 +35,11 @@ export const apiServer = (): Plugin => ({
     });
   },
 });
+
+/** 開発中に開いた別のサイトから、有料の API を呼ばせない。ブラウザ以外は Origin を付けない */
+function isSameOrigin({ headers: { origin, host } }: IncomingMessage) {
+  return origin === undefined || (URL.canParse(origin) && new URL(origin).host === host);
+}
 
 const toRequest = (incoming: IncomingMessage) =>
   new Request(`http://localhost${incoming.url}`, {

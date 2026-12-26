@@ -32,7 +32,8 @@ export function VerseForm({ isComposing, onSubmit }: VerseFormProps) {
   const length = countCharacters(worry);
 
   const change = (value: string) => {
-    setText(value);
+    // 貼り付けた文に混ざるタブなどは、サーバーが断るので空白にする
+    setText(value.replace(/[\p{Cc}\u2028\u2029]/gu, ' '));
     setProblem('');
   };
 
