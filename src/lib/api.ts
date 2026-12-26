@@ -1,3 +1,4 @@
+import { ERROR_CODES } from '../../shared/error-codes';
 import type { GenerateRequest, GenerateResponse, PortraitResponse } from '../../shared/schema';
 
 /** サーバーの打ち切り（句 20 秒、顔 120 秒）より少し長く待つ */
@@ -16,9 +17,10 @@ export class ApiError extends Error {
 
 const TIMEOUT = '時間がかかりすぎたため、中断しました。もう一度お試しください。';
 const UNKNOWN = 'うまくいきませんでした。もう一度お試しください。';
+const BROKEN_IMAGE = '届いた顔の絵を開けませんでした。もう一度お試しください。';
 const OFFLINE = '通信できませんでした。通信の状態を確かめて、もう一度お試しください。';
 
-/** 公開先（Vercel）が返すエラーは、決めた形にならないので、状態コードで見分ける */
+/** サーバーが決めた種類でないエラー（公開先の Vercel が返すもの）は、状態コードで見分ける */
 const MESSAGES = new Map([
   [429, 'ただいま混み合っています。少し待ってから、もう一度お試しください。'],
   [500, 'ただいま準備中です。'],
@@ -32,15 +34,23 @@ export async function requestVerse(request: GenerateRequest): Promise<GenerateRe
   return reply;
 }
 
+/** 顔を頼み、すぐ描ける絵にして返す */
 export async function requestPortrait(
   portraitToken: string,
   signal: AbortSignal,
-): Promise<PortraitResponse> {
+): Promise<HTMLImageElement> {
   const body = { portraitToken };
   const reply = await post('/api/portrait', body, PORTRAIT_TIMEOUT_MS, signal);
   const face = reply as PortraitResponse | null;
   if (!face?.data) throw new ApiError('invalid_response', UNKNOWN);
-  return face;
+  const image = new Image();
+  image.src = `data:${face.mimeType};base64,${face.data}`;
+  try {
+    await image.decode();
+  } catch {
+    throw new ApiError('broken_image', BROKEN_IMAGE);
+  }
+  return image;
 }
 
 async function post(path: string, body: unknown, timeoutMs: number, signal?: AbortSignal) {
@@ -80,6 +90,7 @@ function parseJson(text: string): unknown {
 function toApiError(status: number, reply: unknown): ApiError {
   const { code, message } =
     (reply as { error?: { code?: unknown; message?: unknown } } | null)?.error ?? {};
-  if (typeof code === 'string' && typeof message === 'string') return new ApiError(code, message);
+  const known = ERROR_CODES.find((candidate) => candidate === code);
+  if (known && typeof message === 'string') return new ApiError(known, message);
   return new ApiError(`http_${status}`, MESSAGES.get(status) ?? UNKNOWN);
 }

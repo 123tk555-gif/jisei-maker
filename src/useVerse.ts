@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GenerateRequest, PortraitResponse } from '../shared/schema';
+import type { GenerateRequest } from '../shared/schema';
 import { ApiError, requestPortrait, requestVerse } from './lib/api';
 
 export type Portrait =
   | { status: 'resting' }
   | { status: 'drawing' }
-  | { status: 'done'; face: PortraitResponse }
+  | { status: 'done'; face: HTMLImageElement }
   | { status: 'failed'; message: string; canRetry: boolean };
 
 /** できた句と、そのもとになった依頼 */
