@@ -119,12 +119,15 @@ describe('掛け軸を見せる', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it('顔を待つ間は、句だけの掛け軸を見せておく', async () => {
+  it('顔を描き足す間も、句だけの掛け軸を見せ、保存も共有もできる', async () => {
+    allowSharing(true);
     const { container, rerender } = render(<Scroll {...verse} face={null} />);
     await ready();
     decode.mockReturnValue(new Promise(() => {}));
     rerender(<Scroll {...verse} face={face} />);
     expect(container.querySelector('canvas')).toBeVisible();
+    expect(button('画像を保存')).toBeEnabled();
+    expect(button('共有する')).toBeEnabled();
   });
 
   it('顔の絵が壊れていれば、句だけで描き、そのことを伝える', async () => {
@@ -208,7 +211,7 @@ describe('保存と共有', () => {
     await ready();
     fireEvent.click(button('共有する'));
     rerender(<Scroll {...verse} face={face} />);
-    await ready();
+    await waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
     await act(async () => fail());
     expect(screen.getByRole('status')).toHaveTextContent('共有できませんでした');
   });
