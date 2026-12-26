@@ -32,7 +32,8 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   const [drawn, setDrawn] = useState<Drawn | null>(null);
 
   const [isSharing, setIsSharing] = useState(false);
-  const [unsharedFile, setUnsharedFile] = useState<File | null>(null);
+  /** 共有に失敗した句。待つ間に顔が届いて画像が変わっても、失敗を伝えられるように句で覚える */
+  const [unsharedLines, setUnsharedLines] = useState<string[] | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -65,19 +66,22 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
     };
   }, [personaId, lines, face]);
 
-  const isLatest = drawn?.personaId === personaId && drawn.lines === lines && drawn.face === face;
+  /** 顔だけが変わったときは、描き直すまで今の掛け軸を見せておく */
+  const isVerseDrawn = drawn?.personaId === personaId && drawn.lines === lines;
+  const isLatest = isVerseDrawn && drawn.face === face;
   const file = isLatest ? drawn.file : null;
   let message = isLatest ? drawn.message : '';
-  if (file && file === unsharedFile) {
+  if (!isVerseDrawn) message = '掛け軸を用意しています…';
+  else if (file && unsharedLines === lines) {
     message = '共有できませんでした。画像を保存してから送ってください。';
   }
 
   const share = async (target: File) => {
-    setUnsharedFile(null);
+    setUnsharedLines(null);
     setIsSharing(true);
     const isDone = await shareImage(target);
     setIsSharing(false);
-    if (!isDone) setUnsharedFile(target);
+    if (!isDone) setUnsharedLines(lines);
   };
 
   return (
@@ -87,7 +91,12 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
         width={SCROLL_WIDTH}
         height={SCROLL_HEIGHT}
         aria-hidden="true"
-        style={{ width: '100%', maxWidth: 480, height: 'auto' }}
+        style={{
+          width: '100%',
+          maxWidth: 480,
+          height: 'auto',
+          visibility: isVerseDrawn ? 'visible' : 'hidden',
+        }}
       />
       <figure>
         <blockquote>

@@ -7,15 +7,19 @@ export interface Glyph {
   dy: number;
 }
 
-const ROTATED = new Set('ー〜～…‥―—–－＝：；（）［］｛｝＜＞｜「」『』【】〔〕〈〉《》→←');
+const ROTATED = new Set(
+  'ー〜～∼〰…‥⋯―—–─━−‐‑‒⸺⸻－＝：；（）［］｛｝＜＞｜「」『』【】〔〕〖〗〈〉《》“”‘’→←',
+);
 const PUNCTUATION = new Set('、。，．');
 const SMALL = new Set('ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ');
 
 const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 
-/** 半角の英数字と記号を、全角にそろえる */
+/** 半角の英数字・記号・カタカナを、全角にそろえる */
 const toFullWidth = (text: string) =>
-  text.replace(/[!-~]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0xfee0));
+  text
+    .replace(/[｡-ﾟ]+/g, (kana) => kana.normalize('NFKC'))
+    .replace(/[!-~]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0xfee0));
 
 /** 1 行を、縦に並べる字に分ける */
 export function toVerticalGlyphs(line: string): Glyph[] {
