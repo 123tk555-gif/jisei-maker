@@ -20,7 +20,7 @@ export async function handleGenerate(
     const body: unknown = await request.json().catch(() => null);
     const input = generateRequestSchema.safeParse(body);
     if (!input.success) throw new AppError('invalid_input');
-    return jsonResponse(await compose(input.data, AbortSignal.timeout(timeoutMs)));
+    return jsonResponse(await compose(input.data, performance.now() + timeoutMs));
   } catch (error) {
     if (error instanceof AppError) return errorResponse(error.code);
     // 中身に入力が含まれるおそれがあるので、種類だけを残す
@@ -29,14 +29,14 @@ export async function handleGenerate(
   }
 }
 
-async function compose(request: GenerateRequest, signal: AbortSignal): Promise<GenerateResponse> {
+async function compose(request: GenerateRequest, deadline: number): Promise<GenerateResponse> {
   try {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const text = await generateText({
         instruction: buildInstruction(request.personaId),
         input: buildInput(request),
         schema: replyFormat,
-        signal,
+        timeoutMs: deadline - performance.now(),
       });
       const reply = parseJson(text);
       if (isCare(reply)) return { kind: 'care' };
