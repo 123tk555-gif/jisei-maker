@@ -2,8 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { PERSONA_NAMES, type PersonaId } from '../../shared/personas';
 import type { PortraitResponse } from '../../shared/schema';
 import { loadScrollFonts } from '../lib/fonts';
-import { drawScroll, SCROLL_HEIGHT, SCROLL_WIDTH, scrollText } from '../lib/scroll';
+import {
+  drawScroll,
+  SCROLL_HEIGHT,
+  SCROLL_WIDTH,
+  scrollText,
+  type ScrollContent,
+} from '../lib/scroll';
 import { canShare, saveImage, shareImage } from '../lib/share';
+
+/** 字体をこれより長く待つなら、先に端末の字体で描く */
+const FONT_TIMEOUT_MS = 8_000;
 
 interface ScrollProps {
   personaId: PersonaId;
@@ -22,27 +31,34 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
 
+  const [isSharing, setIsSharing] = useState(false);
+  const [unsharedFile, setUnsharedFile] = useState<File | null>(null);
+
   useEffect(() => {
     let isCurrent = true;
-    const prepare = async () => {
-      const [image] = await Promise.all([
-        face && decodeFace(face),
-        loadScrollFonts(scrollText(personaId, lines)),
-      ]);
-      const canvas = canvasRef.current;
-      const context = canvas?.getContext('2d');
-      if (!isCurrent || !canvas || !context) return;
-      drawScroll(context, { personaId, lines, face: image });
 
-      // スマートフォンでは、押した直後でないと共有の画面を出せないので、画像を先に作っておく
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+    const draw = async (image: HTMLImageElement | null) => {
+      const file = await makeImage(canvasRef.current, { personaId, lines, face: image });
       if (!isCurrent) return;
-      const file = blob && new File([blob], `jisei-${personaId}.png`, { type: 'image/png' });
       let message = '';
       if (face && !image) message = '顔の絵を表示できませんでした。';
       if (!file) message = '画像を作れませんでした。画面の写真で残してください。';
       setDrawn({ personaId, lines, face, file, message });
     };
+
+    const prepare = async () => {
+      const fonts = loadScrollFonts(scrollText(personaId, lines)).then(() => true);
+      const [image, hasFonts] = await Promise.all([
+        face && decodeFace(face),
+        Promise.race([fonts, wait(FONT_TIMEOUT_MS)]),
+      ]);
+      if (isCurrent) await draw(image);
+      if (hasFonts) return;
+      // 遅れて届いた字体で描き直す
+      await fonts;
+      if (isCurrent) await draw(image);
+    };
+
     void prepare();
     return () => {
       isCurrent = false;
@@ -51,11 +67,17 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
 
   const isLatest = drawn?.personaId === personaId && drawn.lines === lines && drawn.face === face;
   const file = isLatest ? drawn.file : null;
+  let message = isLatest ? drawn.message : '';
+  if (file && file === unsharedFile) {
+    message = '共有できませんでした。画像を保存してから送ってください。';
+  }
 
-  const share = async () => {
-    if (!file || !drawn || (await shareImage(file))) return;
-    const message = '共有できませんでした。画像を保存してから送ってください。';
-    setDrawn((now) => (now === drawn ? { ...now, message } : now));
+  const share = async (target: File) => {
+    setUnsharedFile(null);
+    setIsSharing(true);
+    const isDone = await shareImage(target);
+    setIsSharing(false);
+    if (!isDone) setUnsharedFile(target);
   };
 
   return (
@@ -79,13 +101,36 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
         画像を保存
       </button>
       {file && canShare(file) && (
-        <button type="button" onClick={() => void share()}>
+        <button type="button" disabled={isSharing} onClick={() => void share(file)}>
           共有する
         </button>
       )}
-      <p role="status">{isLatest ? drawn.message : ''}</p>
+      <p role="status">{message}</p>
     </section>
   );
+}
+
+const wait = (ms: number) =>
+  new Promise<false>((resolve) => window.setTimeout(() => resolve(false), ms));
+
+/**
+ * 掛け軸を描き、PNG の画像にする。できなければ null を返す。
+ * スマートフォンでは、押した直後でないと共有の画面を出せないので、押される前に作っておく。
+ */
+async function makeImage(
+  canvas: HTMLCanvasElement | null,
+  content: ScrollContent,
+): Promise<File | null> {
+  try {
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return null;
+    drawScroll(context, content);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+    return blob && new File([blob], `jisei-${content.personaId}.png`, { type: 'image/png' });
+  } catch (error) {
+    console.error('掛け軸を描けません', error);
+    return null;
+  }
 }
 
 async function decodeFace({ mimeType, data }: PortraitResponse): Promise<HTMLImageElement | null> {

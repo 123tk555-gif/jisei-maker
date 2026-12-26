@@ -23,9 +23,12 @@ export interface ScrollContent {
   face: HTMLImageElement | null;
 }
 
-/** 掛け軸に出てくるすべての字。字体を先に読み込むために使う */
+/** 掛け軸に出てくるすべての字（全角に直すなどしたあとの形）。字体を先に読み込むために使う */
 export const scrollText = (personaId: PersonaId, lines: string[]) =>
-  [...lines, PERSONA_NAMES[personaId], PERSONA_SEALS[personaId], DISCLAIMER].join('');
+  [...lines, PERSONA_NAMES[personaId], PERSONA_SEALS[personaId]]
+    .flatMap(toVerticalGlyphs)
+    .map(({ char }) => char)
+    .join('') + DISCLAIMER;
 
 /** 句・名前・落款・顔を、掛け軸として描く */
 export function drawScroll(
@@ -102,7 +105,9 @@ function drawSeal(context: CanvasRenderingContext2D, text: string) {
   const { x, y, width, height, size } = SEAL;
   context.fillStyle = SEAL_RED;
   context.beginPath();
-  context.roundRect(x, y, width, height, 10);
+  // 古い Safari には roundRect がない
+  if (context.roundRect) context.roundRect(x, y, width, height, 10);
+  else context.rect(x, y, width, height);
   context.fill();
   context.strokeStyle = '#f3e9d2';
   context.lineWidth = 3;
