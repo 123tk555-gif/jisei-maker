@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:live": "vitest run --config vitest.live.config.ts"
+    "test:live": "vitest run --config vitest.live.config.ts generate.live",
+    "test:live:portrait": "vitest run --config vitest.live.config.ts portrait.live"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

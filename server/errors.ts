@@ -1,6 +1,9 @@
 const ERRORS = {
   invalid_input: [400, '出来事は改行なしの 1〜60 文字で入れ、人物を 1 人選んでください。'],
   busy: [429, 'ただいま混み合っています。少し待ってから、もう一度お試しください。'],
+  invalid_token: [400, '時間がたったため、顔を描けません。もう一度、句から作ってください。'],
+  portrait_disabled: [503, '絵師はお休みです。'],
+  portrait_failed: [502, '顔をうまく描けませんでした。もう一度お試しください。'],
   not_ready: [500, 'ただいま準備中です。'],
   ai_invalid_response: [502, 'うまく詠めませんでした。もう一度お試しください。'],
   ai_unavailable: [502, 'AI につながりませんでした。もう一度お試しください。'],
@@ -19,7 +22,19 @@ export class AppError extends Error {
 export const jsonResponse = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-export function errorResponse(code: ErrorCode): Response {
+function errorResponse(code: ErrorCode): Response {
   const [status, message] = ERRORS[code];
   return jsonResponse({ error: { code, message } }, status);
+}
+
+/** 処理を行い、起きたエラーを決めた形の返事に変える */
+export async function respond(handle: () => Promise<Response>): Promise<Response> {
+  try {
+    return await handle();
+  } catch (error) {
+    if (error instanceof AppError) return errorResponse(error.code);
+    // 中身に入力が含まれるおそれがあるので、種類だけを残す
+    console.error('想定外のエラー', error instanceof Error ? error.name : typeof error);
+    return errorResponse('not_ready');
+  }
 }

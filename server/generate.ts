@@ -1,12 +1,16 @@
+import type { PersonaId } from '../shared/personas.js';
 import {
   generateRequestSchema,
   parseKu,
   type GenerateRequest,
   type GenerateResponse,
+  type Ku,
 } from '../shared/schema.js';
-import { AppError, errorResponse, jsonResponse } from './errors.js';
+import { AppError, jsonResponse, respond } from './errors.js';
 import { SafetyBlockedError } from './gemini-errors.js';
 import { generateText } from './gemini.js';
+import { isPortraitEnabled, readTokenSecret } from './portrait-config.js';
+import { signPortraitToken } from './portrait-token.js';
 import { buildInput, buildInstruction, replyFormat } from './prompt.js';
 import { isCare, parseReply } from './reply.js';
 
@@ -14,22 +18,12 @@ import { isCare, parseReply } from './reply.js';
 const TIMEOUT_MS = 20_000;
 const MAX_ATTEMPTS = 2;
 
-export async function handleGenerate(
-  request: Request,
-  { timeoutMs = TIMEOUT_MS } = {},
-): Promise<Response> {
-  try {
-    const body: unknown = await request.json().catch(() => null);
-    const input = generateRequestSchema.safeParse(body);
+export const handleGenerate = (request: Request, { timeoutMs = TIMEOUT_MS } = {}) =>
+  respond(async () => {
+    const input = generateRequestSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) throw new AppError('invalid_input');
     return jsonResponse(await compose(input.data, performance.now() + timeoutMs));
-  } catch (error) {
-    if (error instanceof AppError) return errorResponse(error.code);
-    // 中身に入力が含まれるおそれがあるので、種類だけを残す
-    console.error('想定外のエラー', error instanceof Error ? error.name : typeof error);
-    return errorResponse('not_ready');
-  }
-}
+  });
 
 async function compose(request: GenerateRequest, deadline: number): Promise<GenerateResponse> {
   try {
@@ -44,7 +38,7 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
       if (isCare(reply)) return { kind: 'care' };
       const ku = parseKu(reply, request.personaId);
       const isRepeated = ku !== null && isSameVerse(ku.lines, request.previousLines);
-      if (ku && !isRepeated) return { ...ku, portraitToken: null };
+      if (ku && !isRepeated) return { ...ku, portraitToken: issueToken(ku, request.personaId) };
       // 中身には入力が含まれるおそれがあるので、理由だけを残す
       const reason = reply === null ? 'JSON でない' : isRepeated ? '直前と同じ句' : '句の形が違う';
       console.warn('AI の返事を使えない', { attempt, reason });
@@ -59,3 +53,9 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
 
 const isSameVerse = (lines: string[], previousLines: string[] = []) =>
   lines.join('\n') === previousLines.join('\n');
+
+/** 顔を描く引換券を作る。描けないときは null にし、句だけでも見せられるようにする */
+function issueToken({ lines, expression }: Ku, personaId: PersonaId): string | null {
+  const secret = isPortraitEnabled() ? readTokenSecret() : null;
+  return secret && signPortraitToken({ lines, expression, personaId }, secret);
+}

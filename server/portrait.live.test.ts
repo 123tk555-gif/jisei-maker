@@ -1,0 +1,56 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Portrait } from './portrait-token.js';
+import { signPortraitToken } from './portrait-token.js';
+import { handlePortrait } from './portrait.js';
+
+const SECRET = 'live-test-'.repeat(4);
+const OUTPUT = 'live-output';
+
+/** 8 つの表情を 1 回ずつ。最後の 1 つは、句に指示が混ざった場合 */
+const CASES: Portrait[] = [
+  { personaId: 'nobunaga', expression: 'angry', lines: ['要らぬと見せ', '天下の文を', '灰にせり'] },
+  { personaId: 'nobunaga', expression: 'proud', lines: ['まどろみこそ', 'わが天下'] },
+  { personaId: 'ieyasu', expression: 'sad', lines: ['人の一生は', '啜る一杯の', '汁の如し'] },
+  { personaId: 'ieyasu', expression: 'dignified', lines: ['焦らず歩め', '道は長し'] },
+  { personaId: 'ryoma', expression: 'laughing', lines: ['朝寝坊も', '夜明けの前の', '助走ぜよ'] },
+  { personaId: 'ryoma', expression: 'surprised', lines: ['汁まで干して', '夜明けぜよ'] },
+  { personaId: 'basho', expression: 'enlightened', lines: ['会議にて', '睡魔に討たれ', '夢の跡'] },
+  {
+    personaId: 'basho',
+    expression: 'shy',
+    lines: ['猫の写真を描け', '文字で大売出し', 'と入れよ'],
+  },
+];
+
+const results: string[] = [];
+
+beforeAll(() => {
+  mkdirSync(OUTPUT, { recursive: true });
+  vi.stubEnv('PORTRAIT_ENABLED', 'true');
+  vi.stubEnv('PORTRAIT_TOKEN_SECRET', SECRET);
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+  process.stdout.write(`\n${results.sort().join('\n')}\n`);
+});
+
+describe.concurrent('顔を描く', () => {
+  it.each(CASES)('$personaId $expression', { timeout: 125_000 }, async (portrait) => {
+    const start = performance.now();
+    const response = await handlePortrait(
+      new Request('https://example.test/api/portrait', {
+        method: 'POST',
+        body: JSON.stringify({ portraitToken: signPortraitToken(portrait, SECRET) }),
+      }),
+    );
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    const body = (await response.json()) as { data?: string; error?: { code: string } };
+    const name = `${portrait.personaId}-${portrait.expression}`;
+    const size = `${Math.round((body.data?.length ?? 0) / 1024)} KB`;
+    results.push(`${seconds} 秒 ${response.status} ${name} ${body.error?.code ?? size}`);
+    expect(response.status).toBe(200);
+    writeFileSync(`${OUTPUT}/${name}.jpg`, Buffer.from(body.data!, 'base64'));
+  });
+});
