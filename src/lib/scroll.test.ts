@@ -57,27 +57,48 @@ describe.each([
     const glyphs = texts.filter(({ text }) => text === '夢');
     expect(glyphs).toHaveLength(48);
     const size = Number(/([\d.]+)px/.exec(glyphs[0]!.font)![1]);
-    expect(size).toBeGreaterThan(36);
+    expect(size).toBeGreaterThan(60);
     const xs = [...new Set(glyphs.map(({ x }) => x))];
     expect(xs).toHaveLength(4);
     expect(Math.min(...xs) - size / 2).toBeGreaterThan(SCROLL_WIDTH * 0.1);
     expect(Math.max(...xs) + size / 2).toBeLessThan(SCROLL_WIDTH * 0.9);
     expect(xs[0]! - xs[1]!).toBeGreaterThan(size);
-    // 名前と顔は、句の下から始まる
+    // 名前は句の左、落款は句の下に置く
     const name = texts.find(({ text }) => text === '織')!;
-    expect(Math.max(...glyphs.map(({ y }) => y)) + size / 2).toBeLessThan(name.y);
+    expect(name.x + parseFloat(name.font) / 2).toBeLessThan(Math.min(...xs) - size / 2);
+    const seal = texts.find(({ text }) => text === '印')!;
+    expect(Math.max(...glyphs.map(({ y }) => y)) + size / 2).toBeLessThan(seal.y - 100);
+  });
+
+  it('正方形に切り取られても、句と名前と落款が残る', () => {
+    const { context, texts } = createContext();
+    drawScroll(context, { ...verse, lines: Array(4).fill('夢'.repeat(12)), face: image });
+    const cut = (SCROLL_HEIGHT - SCROLL_WIDTH) / 2;
+    for (const { text, y, font } of texts.filter((entry) => entry.text !== DISCLAIMER)) {
+      const half = parseFloat(font) / 2;
+      expect(y - half, text).toBeGreaterThan(cut);
+      expect(y + half, text).toBeLessThan(SCROLL_HEIGHT - cut);
+    }
   });
 });
 
-it('顔は、縦横の比を変えずに、句の下へ描く', () => {
+it('SNS で小さくならないよう、縦横の比を 4:5 にする', () => {
+  expect(SCROLL_WIDTH / SCROLL_HEIGHT).toBeCloseTo(4 / 5);
+});
+
+it('顔は、縦横の比を変えずに、句の左、名前の下へ描く', () => {
   const { context, texts, images } = createContext();
   drawScroll(context, { ...verse, face });
   expect(images).toHaveLength(1);
-  const [image, , y, width, height] = images[0] as [unknown, number, number, number, number];
+  const [image, x, y, width, height] = images[0] as [unknown, number, number, number, number];
   expect(image).toBe(face);
   expect(width / height).toBeCloseTo(864 / 1152);
-  expect(y).toBeGreaterThan(texts.find(({ text }) => text === '証')!.y);
-  expect(y + height).toBeLessThan(SCROLL_HEIGHT);
+  const last = texts.find(({ text }) => text === '証')!;
+  expect(x + width).toBeLessThan(last.x - parseFloat(last.font) / 2);
+  const nameEnd = texts.find(({ text }) => text === '）')!;
+  expect(y).toBeGreaterThan(nameEnd.y + parseFloat(nameEnd.font) / 2);
+  // 正方形に切り取られても、顔は残る
+  expect(y + height).toBeLessThan((SCROLL_HEIGHT + SCROLL_WIDTH) / 2);
 });
 
 it('字体を読み込む字に、描くすべての字が入っている', () => {
