@@ -122,6 +122,51 @@ describe('成功の返事の中で、AI が安全上の理由で断ったとき'
   });
 });
 
+describe('エラーの種類の読み取り', () => {
+  const failed = (message: string) =>
+    json(200, {
+      id: 'i1',
+      status: 'failed',
+      steps: [{ type: 'model_output', error: { code: 3, message } }],
+    });
+  const rawError = (status: number, error: object) => json(status, { error });
+
+  it.each([
+    ['URI の種類', () => rawError(400, { code: 'https://example.test/errors/safety' })],
+    ['数字の種類と文', () => rawError(400, { code: 400, message: 'Blocked due to safety.' })],
+    ['大文字の種類', () => rawError(400, { code: 'SAFETY' })],
+  ])('失敗の返事でも、%sから安全上の理由を見分ける', async (_, reply) => {
+    fetchMock.mockResolvedValueOnce(reply());
+    expect(await (await POST(post())).json()).toEqual({ kind: 'care' });
+  });
+
+  it('似た文があって止まっただけなら、案内を出さずに作り直す', async () => {
+    fetchMock
+      .mockResolvedValueOnce(failed('Response blocked due to recitation.'))
+      .mockResolvedValueOnce(aiReply(KU));
+    expect(await (await POST(post())).json()).toEqual({ ...KU, portraitToken: null });
+  });
+
+  it.each([
+    [400, { code: 'invalid_request', message: "Invalid value at 'safety_settings'." }],
+    [403, { code: 403, message: 'Requests to this API are blocked.' }],
+  ])(
+    '設定の間違い（%i）は、文に safety や blocked があっても案内にしない',
+    async (status, error) => {
+      fetchMock.mockResolvedValueOnce(rawError(status, error));
+      await expectError(await POST(post()), 500, 'not_ready');
+    },
+  );
+
+  it('途中で終わった返事でも、care と読めれば案内を返す', async () => {
+    const reply = (await aiReply({ ...KU, kind: 'care' }).json()) as object;
+    fetchMock.mockResolvedValueOnce(
+      json(200, { ...reply, status: 'incomplete', errors: [{ code: 'api_error' }] }),
+    );
+    expect(await (await POST(post())).json()).toEqual({ kind: 'care' });
+  });
+});
+
 describe('Google に送る中身', () => {
   it('Google 側に保存させず、安全フィルターを明示する', async () => {
     fetchMock.mockResolvedValueOnce(aiReply(KU));
