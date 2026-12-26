@@ -102,6 +102,31 @@ describe('掛け軸を見せる', () => {
     await ready();
   });
 
+  it('句が変わったら、新しい句を描くまで前の掛け軸を隠す', async () => {
+    const { container, rerender } = render(<Scroll {...verse} face={null} />);
+    const canvas = container.querySelector('canvas');
+    expect(canvas).not.toBeVisible();
+    await ready();
+    expect(canvas).toBeVisible();
+    let finish = () => {};
+    load.mockReturnValue(new Promise((resolve) => (finish = () => resolve([]))));
+    rerender(<Scroll personaId="basho" lines={['別の句']} face={null} />);
+    expect(canvas).not.toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('用意しています');
+    await act(async () => finish());
+    await ready();
+    expect(canvas).toBeVisible();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('顔を待つ間は、句だけの掛け軸を見せておく', async () => {
+    const { container, rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    decode.mockReturnValue(new Promise(() => {}));
+    rerender(<Scroll {...verse} face={face} />);
+    expect(container.querySelector('canvas')).toBeVisible();
+  });
+
   it('顔の絵が壊れていれば、句だけで描き、そのことを伝える', async () => {
     decode.mockRejectedValue(new Error('broken'));
     render(<Scroll {...verse} face={face} />);
@@ -170,6 +195,21 @@ describe('保存と共有', () => {
     render(<Scroll {...verse} face={null} />);
     await ready();
     await act(async () => fireEvent.click(button('共有する')));
+    expect(screen.getByRole('status')).toHaveTextContent('共有できませんでした');
+  });
+
+  it('共有の画面を開いている間に顔が届いても、失敗を伝える', async () => {
+    allowSharing(true);
+    let fail = () => {};
+    share.mockReturnValue(
+      new Promise((_, reject) => (fail = () => reject(new DOMException('no', 'NotAllowedError')))),
+    );
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    fireEvent.click(button('共有する'));
+    rerender(<Scroll {...verse} face={face} />);
+    await ready();
+    await act(async () => fail());
     expect(screen.getByRole('status')).toHaveTextContent('共有できませんでした');
   });
 

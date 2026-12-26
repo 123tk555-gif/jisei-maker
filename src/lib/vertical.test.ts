@@ -8,7 +8,7 @@ describe('縦書きの字の並べ方', () => {
     );
   });
 
-  it.each([...'ー〜～…‥―—－（）「」『』'])('%s は横に倒す', (char) => {
+  it.each([...'ー〜～…‥⋯―—─━−‐⸺－（）「」『』“”‘’'])('%s は横に倒す', (char) => {
     expect(toVerticalGlyphs(char)).toEqual([{ char, isRotated: true, dx: 0, dy: 0 }]);
   });
 
@@ -32,6 +32,20 @@ describe('縦書きの字の並べ方', () => {
 
   it('半角の横棒やかっこも、全角と同じように倒す', () => {
     expect(toVerticalGlyphs('-(').map(({ isRotated }) => isRotated)).toEqual([true, true]);
+  });
+
+  it('半角のカタカナとかっこは、全角に直す', () => {
+    const glyphs = toVerticalGlyphs('｢ﾗｰﾒﾝｶﾞ｣');
+    expect(glyphs.map(({ char }) => char).join('')).toBe('「ラーメンガ」');
+    expect(glyphs.map(({ isRotated }) => isRotated)).toEqual([
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('絵文字や、組み合わせてできた字を分けない', () => {
