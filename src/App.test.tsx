@@ -278,6 +278,14 @@ describe('深刻な悩み', () => {
     expect(screen.queryByRole('region', { name: 'できた掛け軸' })).toBeNull();
   });
 
+  it('次の出来事を書いている途中でも、見落とさないよう案内へ移る', async () => {
+    render(<App />);
+    submit();
+    input().focus();
+    await calls[0]!.reply(200, { kind: 'care' });
+    expect(screen.getByRole('heading', { name: 'つらい気持ちを抱えていませんか' })).toHaveFocus();
+  });
+
   it('前の句と顔を消し、前の顔の依頼も取り消す', async () => {
     await showVerse();
     const oldPortrait = latest('/api/portrait');
