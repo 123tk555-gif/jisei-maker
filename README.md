@@ -13,3 +13,22 @@
 
 - テスト駆動開発（失敗するテストを先に書き、通るコードを書き、整える）
 - 変更はすべて PR で出し、コードレビューの指摘がなくなるまで直してからマージする
+
+## 動かし方
+
+Node.js 24 が必要です。
+
+```bash
+npm ci
+npm run dev
+```
+
+| 確かめること | コマンド               |
+| ------------ | ---------------------- |
+| 書式         | `npm run format:check` |
+| 書き方       | `npm run lint`         |
+| 型           | `npm run typecheck`    |
+| テスト       | `npm test`             |
+| ビルド       | `npm run build`        |
+
+同じ確かめを、PR のたびに GitHub Actions でも流します。

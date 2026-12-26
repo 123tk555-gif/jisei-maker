@@ -28,10 +28,10 @@ describe('index.html', () => {
   const html = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
 
   it('検索に出ないようにする', () => {
-    expect(html.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    expect(html.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
   });
 
   it('日本語のページであることを示す', () => {
-    expect(html.documentElement).toHaveAttribute('lang', 'ja');
+    expect(html.documentElement.lang).toBe('ja');
   });
 });
