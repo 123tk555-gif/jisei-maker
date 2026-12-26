@@ -1,0 +1,43 @@
+// @vitest-environment node
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { apiServer } from './api-server';
+
+let server: ViteDevServer;
+let origin: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    configFile: false,
+    envDir: false,
+    logLevel: 'silent',
+    optimizeDeps: { noDiscovery: true },
+    plugins: [apiServer()],
+    server: { host: '127.0.0.1', port: 0, ws: false },
+  });
+  await server.listen();
+  origin = server.resolvedUrls!.local[0]!;
+});
+afterAll(() => server.close());
+
+const post = (path: string, body: unknown) =>
+  fetch(`${origin}api/${path}`, { method: 'POST', body: JSON.stringify(body) });
+
+it('手元の開発用サーバーで、句の API を動かす', async () => {
+  const response = await post('generate', { worry: '' });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+});
+
+it('顔の API も動かす。止めている間は 503 を返す', async () => {
+  expect((await post('portrait', {})).status).toBe(503);
+});
+
+it('POST 以外は断る', async () => {
+  expect((await fetch(`${origin}api/generate`)).status).toBe(405);
+});
+
+it('ない API は 404 を返す', async () => {
+  expect((await post('../server/gemini', {})).status).not.toBe(200);
+  expect((await post('other', {})).status).toBe(404);
+});
