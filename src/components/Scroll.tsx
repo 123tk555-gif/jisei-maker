@@ -92,7 +92,7 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   };
 
   return (
-    <section aria-label="できた掛け軸">
+    <section className="scroll" aria-label="できた掛け軸">
       <canvas
         ref={canvasRef}
         width={SCROLL_WIDTH}
@@ -105,7 +105,8 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
           visibility: isVerseDrawn ? 'visible' : 'hidden',
         }}
       />
-      <figure>
+      {/* 掛け軸ができるまでと、画像にできなかったときは、文章で読めるようにする */}
+      <figure className={file ? 'visually-hidden' : undefined}>
         <blockquote>
           {lines.map((line, index) => (
             <p key={index}>{line}</p>
