@@ -7,7 +7,7 @@
 
 ## ドキュメント
 
-- [要件定義書](docs/requirements.md)（作成中）
+- [要件定義書](docs/requirements.md)
 
 ## 開発の進め方
 
