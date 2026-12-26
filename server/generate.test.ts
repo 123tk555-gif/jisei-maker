@@ -135,6 +135,11 @@ describe('エラーの種類の読み取り', () => {
     ['URI の種類', () => rawError(400, { code: 'https://example.test/errors/safety' })],
     ['数字の種類と文', () => rawError(400, { code: 400, message: 'Blocked due to safety.' })],
     ['大文字の種類', () => rawError(400, { code: 'SAFETY' })],
+    [
+      'language という語も入った文',
+      () => rawError(400, { code: 400, message: 'Blocked due to safety: abusive language.' }),
+    ],
+    ['入力を止めたという文', () => rawError(400, { code: 400, message: 'Input blocked: x' })],
   ])('失敗の返事でも、%sから安全上の理由を見分ける', async (_, reply) => {
     fetchMock.mockResolvedValueOnce(reply());
     expect(await (await POST(post())).json()).toEqual({ kind: 'care' });
@@ -150,6 +155,8 @@ describe('エラーの種類の読み取り', () => {
   it.each([
     [400, { code: 'invalid_request', message: "Invalid value at 'safety_settings'." }],
     [403, { code: 403, message: 'Requests to this API are blocked.' }],
+    [400, { code: 400, message: "Invalid value at 'safety_settings[0].threshold'" }],
+    [400, { code: 400, message: 'generativelanguage.googleapis.com: invalid argument' }],
   ])(
     '設定の間違い（%i）は、文に safety や blocked があっても案内にしない',
     async (status, error) => {
@@ -157,6 +164,30 @@ describe('エラーの種類の読み取り', () => {
       await expectError(await POST(post()), 500, 'not_ready');
     },
   );
+
+  it.each([
+    ['payment_required', 500, 'not_ready'],
+    ['rate_limit_exceeded', 429, 'busy'],
+    ['quota_exceeded', 429, 'busy'],
+    ['service_unavailable', 429, 'busy'],
+    ['deadline_exceeded', 504, 'timeout'],
+  ])('成功の返事の中の %s も、%i（%s）に分ける', async (aiCode, status, code) => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, { id: 'i1', status: 'failed', errors: [{ code: aiCode }] }),
+    );
+    await expectError(await POST(post()), status, code);
+  });
+
+  it('手順のエラーの数字の種類も読む', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        id: 'i1',
+        status: 'failed',
+        steps: [{ type: 'model_output', error: { code: 8, message: 'x' } }],
+      }),
+    );
+    await expectError(await POST(post()), 429, 'busy');
+  });
 
   it('途中で終わった返事でも、care と読めれば案内を返す', async () => {
     const reply = (await aiReply({ ...KU, kind: 'care' }).json()) as object;
@@ -226,6 +257,17 @@ describe('形の正しくない返事', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('「もう一句」で直前と同じ句が返ったら、1 回だけ作り直す', async () => {
+    const again = { worry: WORRY, personaId: 'nobunaga', previousLines: KU.lines };
+    const other = { ...KU, lines: ['遅刻とは', '戦の前の', '静けさよ'] };
+    fetchMock.mockResolvedValueOnce(aiReply(KU)).mockResolvedValueOnce(aiReply(other));
+    expect(await (await POST(post(again))).json()).toEqual({ ...other, portraitToken: null });
+
+    fetchMock.mockReset().mockImplementation(async () => aiReply(KU));
+    await expectError(await POST(post(again)), 502, 'ai_invalid_response');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 
   it('作り直しても正しくなければ 502 を返す', async () => {
     fetchMock.mockImplementation(async () => aiText('寝坊とは'));
