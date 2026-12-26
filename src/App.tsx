@@ -12,9 +12,10 @@ export function App() {
   /** 顔が届いただけでは変わらず、新しい句か案内が届いたときに変わる */
   const arrival = result?.kind === 'ku' ? result.verse : result;
   useEffect(() => {
-    // 次の出来事を書いている途中なら、じゃまをしない
+    if (!arrival) return;
+    // 次の出来事を書いている途中なら、じゃまをしない。ただし相談の案内は、見落とさないよう必ず見せる
     const isTyping = document.activeElement?.id === 'worry';
-    if (!arrival || isTyping) return;
+    if (isTyping && !('kind' in arrival)) return;
     headingRef.current?.focus({ preventScroll: true });
     headingRef.current?.scrollIntoView({ block: 'start' });
   }, [arrival]);
