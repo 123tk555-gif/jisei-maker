@@ -1,8 +1,9 @@
 import { PERSONA_NAMES, PERSONA_SEALS, type PersonaId } from '../../shared/personas';
 import { toVerticalGlyphs, type Glyph } from './vertical';
 
+/** 4:5。SNS のサムネイルで句が小さくならず、正方形に切り取られても句と顔と落款が残る */
 export const SCROLL_WIDTH = 1080;
-export const SCROLL_HEIGHT = 1920;
+export const SCROLL_HEIGHT = 1350;
 export const DISCLAIMER = 'AI が作った創作です。実在の人物の発言ではありません。';
 
 /** 筆文字にない字は、次の明朝で補う */
@@ -11,11 +12,16 @@ const FONT_FAMILY = [...SCROLL_FONTS, 'serif'].join(', ');
 
 const INK = '#1f1a17';
 const SEAL_RED = '#b3261e';
-const PAPER = { x: 110, y: 170, width: 860, height: 1580 };
-const VERSE = { top: 240, width: 740, minPitch: 1.5, maxPitch: 1.8 };
-const FACE = { x: 140, y: 880, width: 588, height: 784 };
-const NAME = { x: 850, y: 1050, size: 46 };
-const SEAL = { x: 805, y: 1430, width: 90, height: 234, size: 60 };
+const ROD_HEIGHT = 48;
+const PAPER = { x: 56, y: 100, width: 968, height: 1150 };
+const VERSE = { top: 156, height: 850, maxSize: 150, minPitch: 1.25, maxPitch: 1.6 };
+const FACE = { x: 72, y: 572, width: 468, height: 624 };
+const NAME = { y: 166, size: 48 };
+const SEAL = { x: 922, y: 1024, width: 74, height: 180, size: 48 };
+
+/** 顔があれば句を右に寄せ、なければ全体に広げる。x は真ん中の位置 */
+const WITH_FACE = { verse: { x: 772, width: 450 }, nameX: 492 };
+const WITHOUT_FACE = { verse: { x: 590, width: 760 }, nameX: 130 };
 
 export interface ScrollContent {
   personaId: PersonaId;
@@ -39,13 +45,14 @@ export function drawScroll(
   context.textBaseline = 'middle';
   drawMount(context);
   if (face) drawFace(context, face);
-  drawVerse(context, lines.map(toVerticalGlyphs), face !== null);
+  const layout = face ? WITH_FACE : WITHOUT_FACE;
+  drawVerse(context, lines.map(toVerticalGlyphs), layout.verse);
   context.fillStyle = INK;
-  drawColumn(context, toVerticalGlyphs(PERSONA_NAMES[personaId]), NAME.x, NAME.y, NAME.size);
+  drawColumn(context, toVerticalGlyphs(PERSONA_NAMES[personaId]), layout.nameX, NAME.y, NAME.size);
   drawSeal(context, PERSONA_SEALS[personaId]);
   context.fillStyle = INK;
   context.font = `26px ${FONT_FAMILY}`;
-  context.fillText(DISCLAIMER, SCROLL_WIDTH / 2, 1712);
+  context.fillText(DISCLAIMER, SCROLL_WIDTH / 2, 1224);
 }
 
 /** 布と和紙と軸 */
@@ -68,13 +75,13 @@ function drawMount(context: CanvasRenderingContext2D) {
   context.fillStyle = '#f3e9d2';
   context.fillRect(x, y, width, height);
 
-  for (const top of [0, SCROLL_HEIGHT - 64]) {
-    const wood = context.createLinearGradient(0, top, 0, top + 64);
+  for (const top of [0, SCROLL_HEIGHT - ROD_HEIGHT]) {
+    const wood = context.createLinearGradient(0, top, 0, top + ROD_HEIGHT);
     wood.addColorStop(0, '#2b1a10');
     wood.addColorStop(0.4, '#7a4e2d');
     wood.addColorStop(1, '#2b1a10');
     context.fillStyle = wood;
-    context.fillRect(0, top, SCROLL_WIDTH, 64);
+    context.fillRect(0, top, SCROLL_WIDTH, ROD_HEIGHT);
   }
 }
 
@@ -86,15 +93,19 @@ function drawFace(context: CanvasRenderingContext2D, face: HTMLImageElement) {
   context.drawImage(face, FACE.x, FACE.y + FACE.height - height, width, height);
 }
 
-function drawVerse(context: CanvasRenderingContext2D, columns: Glyph[][], hasFace: boolean) {
+function drawVerse(
+  context: CanvasRenderingContext2D,
+  columns: Glyph[][],
+  area: { x: number; width: number },
+) {
   const longest = Math.max(...columns.map((column) => column.length));
   const size = Math.min(
-    hasFace ? 104 : 136,
-    (hasFace ? 610 : 780) / longest,
-    VERSE.width / (columns.length * VERSE.minPitch),
+    VERSE.maxSize,
+    VERSE.height / longest,
+    area.width / (columns.length * VERSE.minPitch),
   );
-  const pitch = Math.min(VERSE.width / columns.length, size * VERSE.maxPitch);
-  const right = SCROLL_WIDTH / 2 + ((columns.length - 1) * pitch) / 2;
+  const pitch = Math.min(area.width / columns.length, size * VERSE.maxPitch);
+  const right = area.x + ((columns.length - 1) * pitch) / 2;
   context.fillStyle = INK;
   columns.forEach((column, index) =>
     drawColumn(context, column, right - index * pitch, VERSE.top, size),

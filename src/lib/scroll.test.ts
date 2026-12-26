@@ -60,8 +60,8 @@ describe.each([
     expect(size).toBeGreaterThan(60);
     const xs = [...new Set(glyphs.map(({ x }) => x))];
     expect(xs).toHaveLength(4);
-    expect(Math.min(...xs) - size / 2).toBeGreaterThan(SCROLL_WIDTH * 0.1);
-    expect(Math.max(...xs) + size / 2).toBeLessThan(SCROLL_WIDTH * 0.9);
+    expect(Math.min(...xs) - size / 2).toBeGreaterThan(SCROLL_WIDTH * 0.06);
+    expect(Math.max(...xs) + size / 2).toBeLessThan(SCROLL_WIDTH * 0.94);
     expect(xs[0]! - xs[1]!).toBeGreaterThan(size);
     // 名前は句の左、落款は句の下に置く
     const name = texts.find(({ text }) => text === '織')!;
