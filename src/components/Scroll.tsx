@@ -41,10 +41,19 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
     const draw = async (image: HTMLImageElement | null) => {
       const file = await makeImage(canvasRef.current, { personaId, lines, face: image });
       if (!isCurrent) return;
-      let message = '';
-      if (face && !image) message = '顔の絵を表示できませんでした。';
-      if (!file) message = '画像を作れませんでした。画面の写真で残してください。';
-      setDrawn({ personaId, lines, file, message });
+      setDrawn((previous) => {
+        if (file) {
+          const message = face && !image ? '顔の絵を表示できませんでした。' : '';
+          return { personaId, lines, file, message };
+        }
+        // 描き直しに失敗しても、同じ句の前の画像があれば、保存できるままにする
+        const isSameVerse = previous?.personaId === personaId && previous.lines === lines;
+        const oldFile = isSameVerse ? previous.file : null;
+        const message = oldFile
+          ? '画像を作り直せませんでした。その前の画像は保存できます。'
+          : '画像を作れませんでした。画面の写真で残してください。';
+        return { personaId, lines, file: oldFile, message };
+      });
     };
 
     const prepare = async () => {
