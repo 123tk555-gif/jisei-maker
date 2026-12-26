@@ -32,3 +32,13 @@ npm run dev
 | ビルド       | `npm run build`        |
 
 同じ確かめを、PR のたびに GitHub Actions でも流します。
+
+## 本物の AI で試す
+
+`.env.example` を写して `.env.local` を作り、Gemini の鍵を入れてから流します。**有料の API を約 40 回呼びます**。
+
+```bash
+npm run test:live
+```
+
+作られた句を画面に出し、深刻な悩みの例文がすべて相談の案内になることを確かめます。公開の前と、モデルや指示文を変えたときに流します（要件定義書 4.2）。
