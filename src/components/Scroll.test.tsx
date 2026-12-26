@@ -79,12 +79,17 @@ describe('掛け軸を見せる', () => {
     expect(draw).toHaveBeenCalled();
   });
 
-  it('字体がいつまでも届かなければ、待つのをやめて描く', async () => {
+  it('字体が遅ければ先に描き、届いたら描き直して画像も作り直す', async () => {
     vi.useFakeTimers();
-    load.mockReturnValue(new Promise(() => {}));
+    const finish: (() => void)[] = [];
+    load.mockImplementation(() => new Promise((resolve) => finish.push(() => resolve([]))));
     render(<Scroll {...verse} face={null} />);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(draw).toHaveBeenCalled();
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(button('画像を保存')).toBeEnabled();
+    await act(async () => finish.forEach((run) => run()));
+    expect(draw).toHaveBeenCalledTimes(2);
+    expect(HTMLCanvasElement.prototype.toBlob).toHaveBeenCalledTimes(2);
   });
 
   it('顔が届いたら描き足す', async () => {
@@ -166,6 +171,50 @@ describe('保存と共有', () => {
     await ready();
     await act(async () => fireEvent.click(button('共有する')));
     expect(screen.getByRole('status')).toHaveTextContent('共有できませんでした');
+  });
+
+  it('共有に失敗したあとで成功したら、失敗の案内を消す', async () => {
+    allowSharing(true);
+    share.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('共有する')));
+    expect(screen.getByRole('status')).not.toBeEmptyDOMElement();
+    await act(async () => fireEvent.click(button('共有する')));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('共有の画面が開いている間は、もう一度押せない', async () => {
+    allowSharing(true);
+    let finish = () => {};
+    share.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    fireEvent.click(button('共有する'));
+    expect(button('共有する')).toBeDisabled();
+    await act(async () => finish());
+    expect(button('共有する')).toBeEnabled();
+  });
+
+  it.each([
+    [
+      '描く途中で失敗した',
+      () =>
+        draw.mockImplementation(() => {
+          throw new TypeError('x');
+        }),
+    ],
+    [
+      'Canvas が使えない',
+      () => vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null),
+    ],
+  ])('%sときも、画像を作れないことを伝える', async (_, breakCanvas) => {
+    breakCanvas();
+    render(<Scroll {...verse} face={null} />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('画像を作れませんでした'),
+    );
+    expect(button('画像を保存')).toBeDisabled();
   });
 
   it('画像を作れなければ、そのことを伝える', async () => {

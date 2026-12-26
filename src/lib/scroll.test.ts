@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawScroll, SCROLL_HEIGHT, SCROLL_WIDTH } from './scroll';
+import { drawScroll, SCROLL_HEIGHT, SCROLL_WIDTH, scrollText } from './scroll';
 
 /** 字と絵が、どこに描かれたかだけを覚える */
 function createContext() {
@@ -78,6 +78,21 @@ it('顔は、縦横の比を変えずに、句の下へ描く', () => {
   expect(width / height).toBeCloseTo(864 / 1152);
   expect(y).toBeGreaterThan(texts.find(({ text }) => text === '証')!.y);
   expect(y + height).toBeLessThan(SCROLL_HEIGHT);
+});
+
+it('字体を読み込む字に、描くすべての字が入っている', () => {
+  const { context, texts } = createContext();
+  const lines = ['AIに負けし', 'Wi-Fi', 'か\u3099'];
+  drawScroll(context, { ...verse, lines, face: null });
+  const loaded = scrollText(verse.personaId, lines);
+  texts.forEach(({ text }) => expect(loaded).toContain(text));
+});
+
+it('角の丸い四角を描けない古いブラウザでも、落款を描く', () => {
+  const { context, texts } = createContext();
+  Object.assign(context, { roundRect: undefined });
+  drawScroll(context, { ...verse, face: null });
+  expect(texts.map(({ text }) => text)).toContain('印');
 });
 
 it('顔がなければ、句を大きく描く', () => {
