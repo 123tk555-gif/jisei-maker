@@ -33,11 +33,19 @@ const aiReply = (value: unknown) => aiText(JSON.stringify(value));
 const aiError = (status: number, code: string, message = 'x') =>
   json(status, { error: { code, message } });
 
+interface SentBody {
+  model: string;
+  store: boolean;
+  input: string;
+  system_instruction: string;
+  safety_settings: { type: string; threshold: string }[];
+}
+
 /** Google に送った中身を読む */
 async function sentBody(call = 0) {
   const [input, init] = fetchMock.mock.calls[call]!;
   const request = new Request(input, init);
-  return { url: request.url, body: (await request.json()) as Record<string, any> };
+  return { url: request.url, body: (await request.json()) as SentBody };
 }
 
 async function expectError(response: Response, status: number, code: string) {
@@ -98,9 +106,12 @@ describe('Google に送る中身', () => {
     expect(new URL(url).hostname).toBe('generativelanguage.googleapis.com');
     expect(body.store).toBe(false);
     expect(body.model).toBe('gemini-3.8-flash');
-    expect(
-      body.safety_settings.map((setting: { type: string; threshold: string }) => setting.type),
-    ).toEqual(['harassment', 'hate_speech', 'sexually_explicit', 'dangerous_content']);
+    expect(body.safety_settings.map((setting) => setting.type)).toEqual([
+      'harassment',
+      'hate_speech',
+      'sexually_explicit',
+      'dangerous_content',
+    ]);
     for (const setting of body.safety_settings) expect(setting.threshold).not.toBe('off');
   });
 
