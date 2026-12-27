@@ -117,12 +117,13 @@ function Desk({ onLeft }: { onLeft: () => void }) {
         name="view"
         choices={VIEWS}
         value={view}
-        // 操作のあとの読み直しと、切り替えた一覧の読み込みが重ならないようにする
+        // 操作のあとの読み直しと、切り替えた一覧や続きの読み込みが重ならないようにする
         disabled={isBusy}
         onChange={setView}
       />
       <PostList
         listing={listing}
+        disabled={isBusy}
         empty={view === 'flagged' ? '確かめる句はありません。' : 'まだ句がありません。'}
       >
         {(post) => (

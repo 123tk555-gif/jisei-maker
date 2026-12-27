@@ -18,11 +18,13 @@ const TONES: Record<PersonaId, string> = {
 
 interface VerseFormProps {
   isComposing: boolean;
+  /** 句を載せている間など、頼ませないとき */
+  disabled: boolean;
   onSubmit: (request: GenerateRequest) => void;
 }
 
 /** 出来事と人物を入れる欄 */
-export function VerseForm({ isComposing, onSubmit }: VerseFormProps) {
+export function VerseForm({ isComposing, disabled, onSubmit }: VerseFormProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [personaId, setPersonaId] = useState<PersonaId>('nobunaga');
@@ -39,7 +41,7 @@ export function VerseForm({ isComposing, onSubmit }: VerseFormProps) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (isComposing) return;
+    if (isComposing || disabled) return;
     if (length === 0 || length > WORRY_MAX_LENGTH) {
       setProblem(
         length === 0
@@ -105,7 +107,7 @@ export function VerseForm({ isComposing, onSubmit }: VerseFormProps) {
         </div>
       </fieldset>
 
-      <button type="submit" className="primary" disabled={isComposing}>
+      <button type="submit" className="primary" disabled={isComposing || disabled}>
         {isComposing ? '詠んでいます…' : '一句詠む'}
       </button>
     </form>

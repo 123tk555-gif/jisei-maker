@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { toMessage } from '../lib/api';
+import { ApiError, toMessage } from '../lib/api';
 import { fetchMine, withdrawPost } from '../lib/gallery-api';
 import { usePosts } from '../usePosts';
 import { ConfirmButton } from './ConfirmButton';
@@ -9,9 +9,8 @@ import { PostList } from './PostList';
 const loadMine = async () => ({ ...(await fetchMine()), hasMore: false });
 
 /** 自分が載せた句の一覧。隠れた句も見せ、取り下げられるようにする */
-export function MyPosts() {
+export function MyPosts({ onMessage }: { onMessage: (message: string) => void }) {
   const listing = usePosts('mine', loadMine);
-  const [message, setMessage] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const withdraw = async (id: string) => {
@@ -19,9 +18,11 @@ export function MyPosts() {
     try {
       await withdrawPost(id);
       listing.remove(id);
-      setMessage('取り下げました。一覧から消えるまで、少し時間がかかることがあります。');
+      onMessage('取り下げました。一覧から消えるまで、少し時間がかかることがあります。');
     } catch (error) {
-      setMessage(toMessage(error));
+      // 管理者が消したときや、前の取り下げの返事が届かなかったとき
+      if (error instanceof ApiError && error.code === 'not_found') listing.remove(id);
+      onMessage(toMessage(error));
     }
     setBusyId(null);
   };
@@ -47,9 +48,6 @@ export function MyPosts() {
           </PostCard>
         )}
       </PostList>
-      <div className="notice">
-        <p role="status">{message}</p>
-      </div>
     </>
   );
 }

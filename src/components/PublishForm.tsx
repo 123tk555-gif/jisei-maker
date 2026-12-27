@@ -11,6 +11,10 @@ import type { Portrait, Verse } from '../useVerse';
 interface PublishFormProps {
   verse: Verse & { galleryToken: string };
   portrait: Portrait;
+  /** 次の句を詠んでいる間は載せさせない。届くとこの欄が入れ替わり、結果を伝えられなくなる */
+  disabled: boolean;
+  /** 載せている間は true。その間は、次の句を頼ませないこと */
+  onSending: (isSending: boolean) => void;
   /** 利用者の印（Cookie）がなければ、もらっておく */
   onPrepare: () => Promise<void>;
   onOpenGallery: () => void;
@@ -19,7 +23,7 @@ interface PublishFormProps {
 
 /** 句をギャラリーに載せる欄。句ごとに作り直すこと（key に掲載券を渡す） */
 export function PublishForm(props: PublishFormProps) {
-  const { verse, portrait, onPrepare, onOpenGallery, onOpenMine } = props;
+  const { verse, portrait, disabled, onSending, onPrepare, onOpenGallery, onOpenMine } = props;
   const nicknameRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [nickname, setNickname] = useState('');
@@ -57,7 +61,7 @@ export function PublishForm(props: PublishFormProps) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (isSending) return;
+    if (isSending || disabled) return;
     const name = nickname.trim();
     const length = countCharacters(name);
     if (length > NICKNAME_MAX_LENGTH) {
@@ -66,6 +70,7 @@ export function PublishForm(props: PublishFormProps) {
       return;
     }
     setIsSending(true);
+    onSending(true);
     setError('');
     try {
       await onPrepare();
@@ -82,6 +87,7 @@ export function PublishForm(props: PublishFormProps) {
       setError(toMessage(reason));
       setIsSending(false);
     }
+    onSending(false);
   };
 
   return (
@@ -130,7 +136,7 @@ export function PublishForm(props: PublishFormProps) {
         <span>出来事も見せる（「{verse.worry}」）</span>
       </label>
       <p role="alert">{error}</p>
-      <button type="submit" className="primary" disabled={isSending}>
+      <button type="submit" className="primary" disabled={isSending || disabled}>
         {isSending ? '載せています…' : 'この内容で載せる'}
       </button>
       <button type="button" disabled={isSending} onClick={() => setIsOpen(false)}>

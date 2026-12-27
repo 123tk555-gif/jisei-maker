@@ -14,22 +14,22 @@ const SORTS: Record<GallerySort, string> = { new: '新しい順', cheers: 'あ�
 interface GalleryProps {
   cheered: ReadonlySet<string>;
   onCheered: (id: string, isCheered: boolean) => void;
+  onMessage: (message: string) => void;
 }
 
 /** みんなが載せた句の一覧 */
-export function Gallery({ cheered, onCheered }: GalleryProps) {
+export function Gallery({ cheered, onCheered, onMessage }: GalleryProps) {
   const [sort, setSort] = useState<GallerySort>('new');
   const listing = usePosts(sort, (page) => fetchPosts(sort, page));
-  const [message, setMessage] = useState('');
 
   /** もう見られない句は一覧から除き、失敗の理由を伝える */
   const act = async (id: string, action: () => Promise<void>) => {
-    setMessage('');
+    onMessage('');
     try {
       await action();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'not_found') listing.remove(id);
-      setMessage(toMessage(error));
+      onMessage(toMessage(error));
     }
   };
 
@@ -61,9 +61,6 @@ export function Gallery({ cheered, onCheered }: GalleryProps) {
           </PostCard>
         )}
       </PostList>
-      <div className="notice">
-        <p role="alert">{message}</p>
-      </div>
     </>
   );
 }

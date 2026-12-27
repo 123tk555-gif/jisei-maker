@@ -39,12 +39,20 @@ export function App() {
 
   const request = async (verse: GenerateRequest) => {
     // 相談の案内は、ほかの画面を開いていても見落とさないようにする
-    if ((await compose(verse)) === 'care') setView('verse');
+    if ((await compose(verse)) === 'care') switchTo('verse');
   };
 
+  const [isPublishing, setIsPublishing] = useState(false);
+  /** ギャラリーでの操作の結果。画面を切り替えたら消す */
+  const [message, setMessage] = useState('');
+
+  const switchTo = (next: View) => {
+    setView(next);
+    setMessage('');
+  };
   const leaveTo = (next: View) => {
     if (view === 'verse') setLeftWith(arrival);
-    setView(next);
+    switchTo(next);
     window.scrollTo({ top: 0 });
   };
   const openGallery = () => {
@@ -75,7 +83,7 @@ export function App() {
             <button
               type="button"
               aria-current={view === 'verse' ? 'page' : undefined}
-              onClick={() => setView('verse')}
+              onClick={() => switchTo('verse')}
             >
               句を詠む
             </button>
@@ -96,7 +104,11 @@ export function App() {
             <h2 id="gallery-heading" tabIndex={-1} ref={focusOnMount}>
               みんなの辞世の句
             </h2>
-            <Gallery cheered={gallery.cheered} onCheered={gallery.markCheered} />
+            <Gallery
+              cheered={gallery.cheered}
+              onCheered={gallery.markCheered}
+              onMessage={setMessage}
+            />
           </section>
         )}
         {view === 'mine' && (
@@ -104,13 +116,17 @@ export function App() {
             <h2 id="mine-heading" tabIndex={-1} ref={focusOnMount}>
               自分が載せた句
             </h2>
-            <MyPosts />
+            <MyPosts onMessage={setMessage} />
           </section>
         )}
 
         {/* 書きかけの入力と、できた句を残すため、隠すだけにする */}
         <div hidden={view !== 'verse'}>
-          <VerseForm isComposing={isComposing} onSubmit={(verse) => void request(verse)} />
+          <VerseForm
+            isComposing={isComposing}
+            disabled={isPublishing}
+            onSubmit={(verse) => void request(verse)}
+          />
 
           {result?.kind === 'ku' && (
             <section className="result" aria-labelledby="result-heading">
@@ -131,7 +147,7 @@ export function App() {
               <button
                 type="button"
                 className="primary"
-                disabled={isComposing}
+                disabled={isComposing || isPublishing}
                 onClick={() => {
                   const { worry, personaId, lines } = result.verse;
                   void request({ worry, personaId, previousLines: lines });
@@ -144,6 +160,8 @@ export function App() {
                   key={result.verse.galleryToken}
                   verse={{ ...result.verse, galleryToken: result.verse.galleryToken }}
                   portrait={result.portrait}
+                  disabled={isComposing}
+                  onSending={setIsPublishing}
                   onPrepare={gallery.prepare}
                   onOpenGallery={openGallery}
                   onOpenMine={openMine}
@@ -174,6 +192,7 @@ export function App() {
             {progress}
           </p>
           <p role="alert">{error}</p>
+          {message && <p role="alert">{message}</p>}
         </div>
       </main>
       <footer>

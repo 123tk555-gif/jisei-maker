@@ -397,6 +397,8 @@ button.small {
   border: solid var(--green);
   border-width: 14px 8px;
   background: #f3e9d2;
+  /* 中の句を、画面の下のお知らせより前に出さない */
+  isolation: isolate;
   font-family: 'Yuji Syuku', 'Shippori Mincho', serif;
   overflow: hidden;
 }
