@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { readCookie } from './cookie.js';
 import { AppError } from './errors.js';
 import { keyedHash, openToken, signToken } from './signed-token.js';
 
@@ -8,12 +9,9 @@ const MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
 
 /** 利用者の印（ブラウザごとの、でたらめな番号）を読む。ないか、作りものなら null を返す */
 export function readVisitor(request: Request, secret: string): string | null {
-  const cookies = (request.headers.get('cookie') ?? '').split(';').map((cookie) => cookie.trim());
-  const token = cookies.find((cookie) => cookie.startsWith(`${COOKIE_NAME}=`));
+  const token = readCookie(request, COOKIE_NAME);
   if (!token) return null;
-  const visitor = z
-    .uuid()
-    .safeParse(openToken('visitor', token.slice(COOKIE_NAME.length + 1), secret));
+  const visitor = z.uuid().safeParse(openToken('visitor', token, secret));
   return visitor.success ? visitor.data : null;
 }
 

@@ -3,7 +3,7 @@ import { AppError } from './errors.js';
 import { keyedHash } from './signed-token.js';
 
 /** 接続元ごとの、10 分あたりの上限 */
-const LIMITS = { post: 60, cheer: 600, report: 30 };
+const LIMITS = { post: 60, cheer: 600, report: 30, admin: 5 };
 const READ_LIMIT = 300;
 const WINDOW_MS = 10 * 60_000;
 /** 覚えておく接続元の数。超えたら、初めから数え直す */
@@ -27,6 +27,13 @@ export async function countHit(action: keyof typeof LIMITS, request: Request, se
   );
   if (counted.length === 0) throw new AppError('busy');
 }
+
+/** この接続元の回数を、数えなかったことにする */
+export const clearHits = (action: keyof typeof LIMITS, request: Request, secret: string) =>
+  query('delete from gallery_hits where action = $1 and source_hash = $2', [
+    action,
+    keyedHash('source', sourceOf(request), secret),
+  ]);
 
 const reads = new Map<string, { count: number; resetAt: number }>();
 

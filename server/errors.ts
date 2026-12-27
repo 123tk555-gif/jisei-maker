@@ -21,6 +21,8 @@ const ERRORS: Record<ErrorCode, readonly [status: number, message: string]> = {
   wrong_origin: [403, 'この画面からは操作できません。'],
   invalid_query: [400, 'この並べ方では見られません。'],
   not_found: [404, 'この句は、もう見られません。'],
+  wrong_password: [401, '合言葉が違います。'],
+  admin_required: [401, '管理者の合言葉を入れてください。'],
 };
 
 /** 画面に返すエラー */

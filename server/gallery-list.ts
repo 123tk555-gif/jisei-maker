@@ -18,19 +18,19 @@ const ORDERS: Record<GallerySort, string> = {
 };
 
 /** 顔の中身は重いので、あるかどうかだけを読む */
-const COLUMNS = `
+export const POST_COLUMNS = `
   id, lines, persona_id as "personaId", expression, nickname, worry, status,
   (extract(epoch from created_at) * 1000)::float8 as "createdAt",
   (select count(*)::int from gallery_cheers where post_id = gallery_posts.id) as cheers,
   face is not null as "hasFace"`;
 
-type Row = Omit<GalleryPost, 'lines' | 'faceUrl'> & {
+export type PostRow = Omit<GalleryPost, 'lines' | 'faceUrl'> & {
   lines: string;
   hasFace: boolean;
   status: GalleryStatus;
 };
 
-function toPost(row: Row, secret: string): GalleryPost {
+export function toPost(row: PostRow, secret: string): GalleryPost {
   const { id, personaId, expression, nickname, worry, createdAt, cheers } = row;
   return {
     id,
@@ -56,8 +56,8 @@ export async function listPosts(search: string, secret: string): Promise<Gallery
   const page = Number(match?.[2]);
   if (!match || page > MAX_PAGE) throw new AppError('invalid_query');
 
-  const rows = await query<Row>(
-    `select ${COLUMNS} from gallery_posts where status = 'visible'
+  const rows = await query<PostRow>(
+    `select ${POST_COLUMNS} from gallery_posts where status = 'visible'
      order by ${ORDERS[match[1] as GallerySort]} limit $1::int offset $2::int`,
     [PAGE_SIZE + 1, (page - 1) * PAGE_SIZE],
   );
@@ -71,8 +71,8 @@ export async function listMine(
   secret: string,
   canSeeFaces: boolean,
 ): Promise<GalleryMineResponse> {
-  const rows = await query<Row>(
-    `select ${COLUMNS} from gallery_posts where author_hash = $1
+  const rows = await query<PostRow>(
+    `select ${POST_COLUMNS} from gallery_posts where author_hash = $1
      order by created_at desc, id`,
     [author],
   );

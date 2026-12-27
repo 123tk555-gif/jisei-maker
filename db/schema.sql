@@ -37,6 +37,13 @@ create table if not exists gallery_reports (
   primary key (post_id, visitor_hash)
 );
 
+-- 管理者の操作の記録。句の中身は残さない
+create table if not exists gallery_admin_log (
+  acted_at timestamptz not null default now(),
+  action text not null,
+  post_id uuid not null
+);
+
 -- 取り下げた・消した句の番号。掲載券の期限が切れるまで、載せ直しを断る
 create table if not exists gallery_removed (
   id uuid primary key,

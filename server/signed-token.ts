@@ -1,16 +1,24 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const SECRET_MIN_LENGTH = 32;
+type SecretName = 'PORTRAIT_TOKEN_SECRET' | 'GALLERY_SECRET' | 'GALLERY_ADMIN_PASSWORD';
 
 /** 署名の用途。違う用途の券を、取り違えて使えないようにする */
 export type Purpose =
-  'portrait' | 'gallery-ku' | 'gallery-face' | 'visitor' | 'worry' | 'source' | 'face-url';
+  | 'portrait'
+  | 'gallery-ku'
+  | 'gallery-face'
+  | 'visitor'
+  | 'worry'
+  | 'source'
+  | 'face-url'
+  | 'admin'
+  | 'admin-key';
 
-/** 環境変数から署名の鍵を読む。使えない鍵なら、記録に残して null を返す */
-export function readSecret(name: 'PORTRAIT_TOKEN_SECRET' | 'GALLERY_SECRET'): string | null {
+/** 環境変数から、署名の鍵や合言葉を読む。使えない鍵なら、記録に残して null を返す */
+export function readSecret(name: SecretName, minLength = 32): string | null {
   const secret = process.env[name] ?? '';
-  if (secret.length >= SECRET_MIN_LENGTH) return secret;
-  console.error(`${name} がないか、${SECRET_MIN_LENGTH} 文字より短いです`);
+  if (secret.length >= minLength) return secret;
+  console.error(`${name} がないか、${minLength} 文字より短いです`);
   return null;
 }
 
