@@ -1,6 +1,5 @@
 -- ギャラリーの表。何度流しても壊れないように書く（npm run db:migrate）
--- 本番の表はまだ作っていない（2026-12-27 時点）ので、作る文に直接足してよい。
--- 作ったあとは、create table if not exists では列が増えないので、alter table ... add column if not exists で足す
+-- 本番に表があり、create table if not exists では列が増えないので、alter table ... add column if not exists で足す
 
 create table if not exists gallery_posts (
   id uuid primary key,
