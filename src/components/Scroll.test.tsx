@@ -14,9 +14,21 @@ const load = vi.fn<(font: string, text: string) => Promise<unknown>>();
 const draw = vi.mocked(drawScroll);
 const click = vi.fn();
 const share = vi.fn<(data: ShareData) => Promise<void>>();
+const copy = vi.fn<(items: { data: Record<string, Blob> }[]) => Promise<void>>();
 
 const button = (name: string) => screen.getByRole('button', { name });
 const ready = () => waitFor(() => expect(button('画像を保存')).toBeEnabled());
+
+function allowCopying() {
+  copy.mockResolvedValue();
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: copy } });
+  vi.stubGlobal(
+    'ClipboardItem',
+    class {
+      constructor(readonly data: Record<string, Blob>) {}
+    },
+  );
+}
 
 function allowSharing(canShare: boolean) {
   Object.assign(navigator, { share, canShare: () => canShare });
@@ -43,6 +55,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+  Reflect.deleteProperty(navigator, 'clipboard');
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'share');
   Reflect.deleteProperty(navigator, 'canShare');
   Reflect.deleteProperty(document, 'fonts');
@@ -289,5 +303,54 @@ describe('保存と共有', () => {
       expect(screen.getByRole('status')).toHaveTextContent('画像を作れませんでした'),
     );
     expect(button('画像を保存')).toBeDisabled();
+  });
+});
+
+describe('X にポスト', () => {
+  const link = () => screen.queryByRole('link', { name: 'X の投稿画面を開く' });
+
+  it('画像をコピーし、貼り付け方と投稿画面へのリンクを出す', async () => {
+    allowCopying();
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    expect(link()).toBeNull();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    expect(copy.mock.lastCall![0][0]!.data['image/png']).toMatchObject({
+      name: 'jisei-nobunaga.png',
+    });
+    expect(screen.getByText(/画像をコピーしました/)).toBeInTheDocument();
+    expect(link()!.getAttribute('href')).toContain('https://x.com/intent/tweet?text=');
+    expect(link()).toHaveAttribute('target', '_blank');
+    expect(link()).toHaveFocus();
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['コピーの機能がない', () => {}],
+    [
+      'コピーを断られた',
+      () => {
+        allowCopying();
+        copy.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+      },
+    ],
+  ])('%sときは、画像を保存して、付け方を伝える', async (_, prepare) => {
+    prepare();
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    expect(click).toHaveBeenCalledWith('jisei-nobunaga.png', 'blob:scroll');
+    expect(screen.getByText(/画像を保存しました/)).toBeInTheDocument();
+    expect(link()).toBeInTheDocument();
+  });
+
+  it('句や顔が変わって画像が新しくなったら、前の画像の案内を消す', async () => {
+    allowCopying();
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    rerender(<Scroll {...verse} face={face} />);
+    await waitFor(() => expect(link()).toBeNull());
+    expect(button('X にポスト')).toBeEnabled();
   });
 });
