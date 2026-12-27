@@ -170,6 +170,27 @@ describe('合言葉', () => {
     expect((await enter()).status).toBe(200);
   });
 
+  it('同時に送っても、5 回を超えて試せない', async () => {
+    // 数を記録する文が、同時に進んでいるほかの依頼を見落とした形
+    query.mockImplementation(async (text: string, params: unknown[]) => {
+      const { rows } = await pg.query(text, params);
+      if (text.includes('insert into gallery_hits')) {
+        await pg.query(
+          `insert into gallery_hits (action, source_hash)
+           select $1, $2 from generate_series(1, 5)`,
+          params.slice(0, 2),
+        );
+      }
+      return rows;
+    });
+    await expectError(await enter(), 429, 'busy');
+  });
+
+  it('断った回は残さず、待てばまた試せる', async () => {
+    for (let i = 0; i < 8; i++) await enter('x');
+    expect((await pg.query('select * from gallery_hits')).rows).toHaveLength(5);
+  });
+
   it('正しく入った回は、間違いに数えない', async () => {
     for (let i = 0; i < 7; i++) expect((await enter()).status).toBe(200);
     for (let i = 0; i < 4; i++) await enter('x');
