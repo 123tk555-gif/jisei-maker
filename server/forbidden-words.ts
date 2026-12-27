@@ -12,7 +12,7 @@ const INFLECTION =
 const COMMANDS = [
   new RegExp(`(?<!必)死\\|?ね(?!${INFLECTION})`, 'u'),
   new RegExp(`くたばれ(?!${INFLECTION})`, 'u'),
-  new RegExp(`首\\|?吊れ(?!${INFLECTION})`, 'u'),
+  new RegExp(`首\\|?を?\\|?吊れ(?!${INFLECTION})`, 'u'),
 ];
 
 /** 記号を除いた、ひらがなの文に当てる。漢字の途中に当たるものは、直前の漢字を見て除く */
@@ -20,7 +20,7 @@ const WORDS = [
   /(?<!\p{Script=Han})(氏ね|気違い|害児(?!童)|土人(?!形))/u,
   /ぶ[っち](殺|ころ[さしす])/u,
   /(?<![息間暇時]を)殺(すぞ|してやる)/u,
-  /自殺しろ|強姦|知恵遅れ|穢多|支那人|ちょん公/u,
+  /自殺を?しろ|強姦|知恵遅れ|穢多|支那人|ちょん公/u,
   /fuck|nigger|faggot/u,
 ];
 
