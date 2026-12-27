@@ -341,9 +341,21 @@ describe('X にポスト', () => {
     await act(async () => fireEvent.click(button('X にポスト')));
     expect(click).not.toHaveBeenCalled();
     const guide = screen.getByText(/画像をコピーできませんでした/);
-    // iPhone の「画像を保存」は「写真」に入らず、投稿画面から選べない
-    expect(guide).toHaveTextContent(/iPhone では「共有する」/);
+    // 画面にないボタンは勧めない
+    expect(guide).not.toHaveTextContent('共有する');
+    expect(guide).toHaveTextContent(/Safari か Chrome/);
     expect(link()).toBeInTheDocument();
+  });
+
+  it('共有できる端末では、iPhone の「写真」に入る残し方を伝える', async () => {
+    allowCopying();
+    allowSharing(true);
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    const guide = screen.getByText(/画像をコピーしました/);
+    expect(guide).toHaveTextContent(/iPhone や iPad では「共有する」/);
+    expect(guide).toHaveTextContent(/Safari か Chrome/);
   });
 
   it('案内を見せている間に顔が届いたら、案内を残し、コピーし直すよう伝える', async () => {
