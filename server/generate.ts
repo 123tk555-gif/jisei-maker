@@ -9,6 +9,7 @@ import { AppError, jsonResponse, respond } from './errors.js';
 import { issueKuToken } from './gallery-token.js';
 import { SafetyBlockedError } from './gemini-errors.js';
 import { generateText } from './gemini.js';
+import { isFromOtherSite } from './origin.js';
 import { isPortraitEnabled, readTokenSecret } from './portrait-config.js';
 import { signPortraitToken, type Portrait } from './portrait-token.js';
 import { buildInput, buildInstruction, replyFormat } from './prompt.js';
@@ -20,6 +21,8 @@ const MAX_ATTEMPTS = 2;
 
 export const handleGenerate = (request: Request, { timeoutMs = TIMEOUT_MS } = {}) =>
   respond(async () => {
+    // 別のサイトを開いた人のブラウザから、有料の AI を呼ばせない
+    if (isFromOtherSite(request)) throw new AppError('wrong_origin');
     const input = generateRequestSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) throw new AppError('invalid_input');
     return jsonResponse(await compose(input.data, performance.now() + timeoutMs));
