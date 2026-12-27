@@ -16,5 +16,7 @@ export const ERROR_CODES = [
   'forbidden_word',
   'no_visitor',
   'wrong_origin',
+  'invalid_query',
+  'not_found',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

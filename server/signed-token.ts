@@ -3,7 +3,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 const SECRET_MIN_LENGTH = 32;
 
 /** 署名の用途。違う用途の券を、取り違えて使えないようにする */
-export type Purpose = 'portrait' | 'gallery-ku' | 'gallery-face' | 'visitor' | 'worry' | 'source';
+export type Purpose =
+  'portrait' | 'gallery-ku' | 'gallery-face' | 'visitor' | 'worry' | 'source' | 'face-url';
 
 /** 環境変数から署名の鍵を読む。使えない鍵なら、記録に残して null を返す */
 export function readSecret(name: 'PORTRAIT_TOKEN_SECRET' | 'GALLERY_SECRET'): string | null {
