@@ -209,6 +209,23 @@ describe('載せる', () => {
   });
 });
 
+it('載せるのと取り下げが重なっても、取り下げた句を残さない', async () => {
+  const cookie = await visit();
+  const { galleryToken } = await compose();
+  // 載せる文が、まだ終わっていない取り下げを見落とし、そのあとで取り下げが終わった形
+  setDb({
+    query: async (text, params) => {
+      const { rows } = await pg.query(text, params);
+      if (text.includes('insert into gallery_posts')) {
+        await pg.query('insert into gallery_removed (id) values ($1)', [params[0]]);
+      }
+      return rows as never;
+    },
+  });
+  await expectError(await publish({ galleryToken }, { cookie }), 400, 'invalid_gallery_token');
+  expect(await rows()).toEqual([]);
+});
+
 describe('サーバーが作ったものだけを受け付ける', () => {
   it('掲載券に、出来事をそのまま入れない', async () => {
     const { galleryToken } = await compose();

@@ -328,6 +328,15 @@ describe('自分が載せた句', () => {
     ]);
   });
 
+  it('何件載せていても、すべて返す（古い句も取り下げられるように）', async () => {
+    await pg.query(
+      `insert into gallery_posts (id, lines, persona_id, expression, author_hash)
+       select gen_random_uuid(), 'あ', 'ryoma', 'proud', $1 from generate_series(1, 130)`,
+      [hashOf(cookie)],
+    );
+    expect((await mine()).posts).toHaveLength(130);
+  });
+
   it('印がなければ、データベースを読まずに空を返す', async () => {
     query.mockClear();
     expect(await mine({})).toEqual({ posts: [] });
