@@ -34,8 +34,12 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   /** 共有に失敗した句。待つ間に顔が届いて画像が変わっても、失敗を伝えられるように句で覚える */
   const [unsharedLines, setUnsharedLines] = useState<string[] | null>(null);
 
-  /** X に付ける画像を渡し終えた。どの画像を渡したかを覚え、画像が変わったら案内を消す */
-  const [handed, setHanded] = useState<{ file: File; isCopied: boolean } | null>(null);
+  /** X に付ける画像を用意した句と画像。顔が届いて画像が変わっても、同じ句の間は案内を残す */
+  const [prepared, setPrepared] = useState<{
+    lines: string[];
+    file: File;
+    isCopied: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -88,9 +92,7 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   };
 
   const prepareXPost = async (target: File) => {
-    const isCopied = await copyImage(target);
-    if (!isCopied) saveImage(target);
-    setHanded({ file: target, isCopied });
+    setPrepared({ lines, file: target, isCopied: await copyImage(target) });
   };
 
   return (
@@ -127,12 +129,18 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
       <button type="button" disabled={!file} onClick={() => file && void prepareXPost(file)}>
         X にポスト
       </button>
-      {file && handed?.file === file && (
+      {prepared?.lines === lines && (
         <div className="x-guide">
           <p id="x-guide">
-            {handed.isCopied
-              ? '画像をコピーしました。投稿画面の文章の欄を長押しし（パソコンでは Ctrl か ⌘ と V）、「貼り付け」を選んでください。貼り付けられないときは、「画像を保存」をしてから、投稿画面の画像のボタンで選んでください。'
-              : '画像を保存しました。投稿画面の画像のボタンから、保存した画像を選んでください。'}
+            {prepared.isCopied
+              ? '画像をコピーしました。投稿画面の文章の欄を長押しし（パソコンでは Ctrl か ⌘ と V）、「貼り付け」を選んでください。貼り付けられないときは、画像を端末に残してから、投稿画面の画像のボタンで選んでください。'
+              : '画像をコピーできませんでした。画像を端末に残してから、投稿画面の画像のボタンで選んでください。'}
+            画像は、iPhone
+            では「共有する」を押して「画像を保存」を選び、ほかの端末では「画像を保存」を押すと残せます。
+          </p>
+          <p role="status">
+            {prepared.file !== file &&
+              '顔が入るなどして、画像が新しくなりました。もう一度「X にポスト」を押してください。'}
           </p>
           <a
             href={buildXPostUrl(personaId, lines)}
