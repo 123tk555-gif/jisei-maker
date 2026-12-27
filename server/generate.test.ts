@@ -426,3 +426,25 @@ describe('漏らさない', () => {
     expect(logged).not.toContain(KEY);
   });
 });
+
+describe('送り元', () => {
+  const from = (origin: string) => {
+    const request = post();
+    request.headers.set('host', 'example.test');
+    request.headers.set('origin', origin);
+    return request;
+  };
+
+  it.each(['https://evil.test', 'null', ''])(
+    '「%s」なら 403 にし、AI を呼ばない',
+    async (origin) => {
+      await expectError(await POST(from(origin)), 403, 'wrong_origin');
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('このアプリの画面なら受け付ける', async () => {
+    fetchMock.mockResolvedValueOnce(aiReply(KU));
+    expect((await POST(from('https://example.test'))).status).toBe(200);
+  });
+});
