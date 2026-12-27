@@ -59,6 +59,9 @@ it(
     const list = await fetch(`${origin}gallery-api/posts?sort=new&page=1`);
     expect(await list.json()).toEqual({ posts: [], hasMore: false });
     const cookie = me.headers.get('set-cookie')!.split(';')[0]!;
+    // 開発中にファイルを変えると読み直されるが、手元のデータベースを使い続ける
+    server.moduleGraph.invalidateAll();
+    expect((await fetch(`${origin}gallery-api/posts?sort=new&page=1`)).status).toBe(200);
     const evil = { method: 'POST', headers: { cookie, origin: 'https://example.com' } };
     expect((await fetch(`${origin}gallery-api/posts`, evil)).status).toBe(403);
     const own = { method: 'POST', headers: { cookie, origin: new URL(origin).origin }, body: '{}' };

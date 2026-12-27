@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdminPost } from '../shared/schema';
 import { Admin } from './Admin';
-import { failure, post, settle, stubFetch } from './test-gallery';
+import { failure, later, post, settle, stubFetch } from './test-gallery';
 
 const FLAGGED = 'GET admin/posts?view=flagged&page=1';
 const ALL = 'GET admin/posts?view=all&page=1';
@@ -131,6 +131,37 @@ describe('句の操作', () => {
       path: 'admin/posts/甲/restore',
       body: undefined,
     });
+  });
+
+  it('操作の返事を待つ間は、見る句を切り替えられない', async () => {
+    const hiding = later();
+    stubFetch({
+      [FLAGGED]: page(adminPost('甲', { reports: 1 })),
+      'POST admin/posts/甲/hide': hiding.wait,
+    });
+    await open();
+    await press(card('甲の句').getByRole('button', { name: '隠す' }));
+    expect(screen.getByRole('radio', { name: 'すべての句' })).toBeDisabled();
+    await hiding.answer([200, { done: true }]);
+    await settle();
+    expect(screen.getByRole('radio', { name: 'すべての句' })).toBeEnabled();
+  });
+
+  it('操作のあとの読み直しに失敗したら、もう一度、初めから読み直せる', async () => {
+    let reads = 0;
+    stubFetch({
+      [FLAGGED]: () => {
+        reads += 1;
+        if (reads === 1) return page(adminPost('甲', { reports: 1 }));
+        return reads === 2 ? failure(500, 'gallery_failed', 'つながりませんでした。') : page();
+      },
+      'POST admin/posts/甲/restore': [200, { done: true }],
+    });
+    await open();
+    await press(card('甲の句').getByRole('button', { name: '問題なし' }));
+    await press(button('もう一度読み込む'));
+    expect(screen.queryByText('甲の句')).toBeNull();
+    expect(screen.queryByText('つながりませんでした。')).toBeNull();
   });
 
   it('消すときは、元に戻せないことを確かめる', async () => {

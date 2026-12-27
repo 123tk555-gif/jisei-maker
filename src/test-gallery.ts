@@ -11,9 +11,10 @@ export interface GalleryCall {
 }
 
 type Reply = readonly [status: number, body: unknown];
+type Answer = Reply | ((body: unknown) => Reply | Promise<Reply>);
 
 /** 依頼に、決めた返事をすぐ返す fetch。返事は 'GET me' のような名前で決める */
-export function stubFetch(replies: Record<string, Reply | ((body: unknown) => Reply)>) {
+export function stubFetch(replies: Record<string, Answer>) {
   const calls: GalleryCall[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
@@ -22,7 +23,7 @@ export function stubFetch(replies: Record<string, Reply | ((body: unknown) => Re
     calls.push({ method, path, body });
     const reply = replies[`${method} ${path}`];
     if (!reply) throw new TypeError(`決めていない依頼：${method} ${path}`);
-    const [status, content] = typeof reply === 'function' ? reply(body) : reply;
+    const [status, content] = typeof reply === 'function' ? await reply(body) : reply;
     return Response.json(content, { status });
   });
   return calls;
@@ -32,6 +33,15 @@ export const failure = (status: number, code: string, message: string): Reply =>
   status,
   { error: { code, message } },
 ];
+
+/** 好きなときに返せる返事 */
+export function later() {
+  let answer: (reply: Reply) => void = () => {};
+  const promise = new Promise<Reply>((resolve) => {
+    answer = resolve;
+  });
+  return { wait: () => promise, answer: (reply: Reply) => act(async () => answer(reply)) };
+}
 
 export const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 

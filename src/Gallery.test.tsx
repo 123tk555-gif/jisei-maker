@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { failure, post, settle, stubFetch } from './test-gallery';
+import { failure, later, post, settle, stubFetch } from './test-gallery';
 
 vi.mock('./components/Scroll', () => ({ Scroll: () => <p>掛け軸</p> }));
 
@@ -73,7 +73,7 @@ describe('ギャラリーの入口', () => {
 
 describe('載せる', () => {
   const generate = { ...ME, 'POST /api/generate': [200, VERSE] } as const;
-  const DONE = [200, { id: 'a', status: 'visible' }] as const;
+  const DONE = [200, { id: 'a', status: 'visible', isNew: true }] as const;
 
   it('押すと、だれから見えるかを伝え、出来事は初めは見せない', async () => {
     const calls = stubFetch({ ...generate, 'POST posts': DONE });
@@ -166,6 +166,44 @@ describe('載せる', () => {
     expect(button('この内容で載せる')).toBeEnabled();
   });
 
+  it('初めにつながらず、利用者の印がなければ、もらい直してから送る', async () => {
+    let isBroken = true;
+    const calls = stubFetch({
+      ...generate,
+      'GET me': () => (isBroken ? failure(500, 'not_ready', 'x') : [200, { cheered: [] }]),
+      'POST posts': DONE,
+    });
+    await compose();
+    isBroken = false;
+    await click('ギャラリーに載せる');
+    await click('この内容で載せる');
+    expect(calls.slice(-2).map(({ path }) => path)).toEqual(['me', 'posts']);
+    expect(screen.getByText(/ギャラリーに載せました/)).toBeInTheDocument();
+  });
+
+  it('返事が届かずに送り直し、すでに載っていたら、今の選び方では載っていないと伝える', async () => {
+    let count = 0;
+    stubFetch({
+      ...generate,
+      'GET mine': [200, { posts: [] }],
+      'POST posts': () =>
+        ++count === 1
+          ? failure(504, 'timeout', '時間切れです。')
+          : [200, { id: 'a', status: 'visible', isNew: false }],
+    });
+    await compose();
+    await click('ギャラリーに載せる');
+    const worry = () => screen.getByRole('checkbox', { name: /出来事も見せる/ });
+    fireEvent.click(worry());
+    await click('この内容で載せる');
+    fireEvent.click(worry());
+    await click('この内容で載せる');
+    expect(screen.queryByText(/ギャラリーに載せました/)).toBeNull();
+    expect(screen.getByText(/前に送った内容で、すでに載っています/)).toBeInTheDocument();
+    await click('載せた内容を確かめる');
+    expect(screen.getByRole('heading', { name: '自分が載せた句' })).toBeVisible();
+  });
+
   it('新しい句ができたら、また初めから載せられる', async () => {
     let count = 0;
     stubFetch({
@@ -179,6 +217,52 @@ describe('載せる', () => {
     await click('もう一句');
     expect(button('ギャラリーに載せる')).toBeEnabled();
     expect(screen.queryByText(/ギャラリーに載せました/)).toBeNull();
+  });
+});
+
+describe('句を待つ間に、ほかの画面を開いたとき', () => {
+  const start = async () => {
+    const verse = later();
+    stubFetch({
+      ...ME,
+      [LIST]: [200, { posts: [], hasMore: false }],
+      'POST /api/generate': verse.wait,
+    });
+    await compose();
+    await click('みんなの辞世の句');
+    expect(screen.getByText('句を詠んでいます…')).toBeVisible();
+    return verse;
+  };
+
+  it('相談の案内が届いたら、見落とさないよう、その画面に移る', async () => {
+    const verse = await start();
+    await verse.answer([200, { kind: 'care' }]);
+    await settle();
+    const heading = screen.getByRole('heading', { name: 'つらい気持ちを抱えていませんか' });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveFocus();
+  });
+
+  it('句ができたら知らせ、戻ったときに句の見出しへ移る', async () => {
+    const verse = await start();
+    await verse.answer([200, VERSE]);
+    await settle();
+    expect(screen.getByRole('heading', { name: 'みんなの辞世の句' })).toBeVisible();
+    const notice = screen.getByText('句ができました。');
+    expect(notice).toBeVisible();
+    expect(notice).not.toHaveClass('visually-hidden');
+    await click('句を詠む');
+    expect(screen.getByRole('heading', { name: '詠み上げた一句' })).toHaveFocus();
+    // 見たあとは、もう知らせない
+    await click('みんなの辞世の句');
+    expect(screen.getByText('句ができました。')).toHaveClass('visually-hidden');
+  });
+
+  it('失敗も知らせる', async () => {
+    const verse = await start();
+    await verse.answer(failure(429, 'busy', '混み合っています。'));
+    await settle();
+    expect(screen.getByText('混み合っています。')).toBeVisible();
   });
 });
 
@@ -233,6 +317,24 @@ describe('一覧', () => {
     await click('もっと見る');
     expect(screen.getAllByRole('article')).toHaveLength(3);
     noButton('もっと見る');
+  });
+
+  it('続きを読めなければ、もう一度そこから読む', async () => {
+    let isBroken = true;
+    stubFetch({
+      ...ME,
+      [LIST]: [200, { posts: [post('甲')], hasMore: true }],
+      'GET posts?sort=new&page=2': () =>
+        isBroken
+          ? failure(500, 'gallery_failed', 'つながりませんでした。')
+          : [200, { posts: [post('乙')], hasMore: false }],
+    });
+    await openGallery();
+    await click('もっと見る');
+    expect(screen.getByText('甲の句')).toBeInTheDocument();
+    isBroken = false;
+    await click('もう一度読み込む');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
   it('まだなければ、そう伝える', async () => {
