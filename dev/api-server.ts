@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
-import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
+import type { Db } from '../server/db';
 
 /** Vercel と同じ道と、それを受け持つ関数（vercel.json の書きかえも含む） */
 const ROUTES = [
@@ -23,7 +24,7 @@ export const apiServer = (): Plugin => ({
       const { envDir, mode } = server.config;
       Object.assign(process.env, loadEnv(mode, envDir || '', ['GEMINI_', 'PORTRAIT_', 'GALLERY_']));
     }
-    let database: Promise<void> | undefined;
+    let database: Promise<Db> | undefined;
     server.middlewares.use(async (incoming, outgoing, next) => {
       const path = incoming.url?.split('?')[0] ?? '';
       if (!path.startsWith('/api/') && !path.startsWith('/gallery-api/')) return next();
@@ -35,7 +36,13 @@ export const apiServer = (): Plugin => ({
         const handlers = (await server.ssrLoadModule(route.module)) as Record<string, Handler>;
         const handle = handlers[incoming.method ?? ''];
         if (!handle) return await reply(405);
-        if (path.startsWith('/gallery-api/')) await (database ??= useLocalDatabase(server));
+        if (path.startsWith('/gallery-api/')) {
+          // ファイルを変えると db.ts も読み直されるので、依頼のたびに渡す
+          const { setDb } = (await server.ssrLoadModule(
+            '/server/db.ts',
+          )) as typeof import('../server/db.js');
+          setDb(await (database ??= openLocalDatabase()));
+        }
         await send(await handle(toRequest(incoming)), outgoing);
       } catch (error) {
         console.error('API を動かせません', error);
@@ -51,14 +58,11 @@ async function send(response: Response, outgoing: ServerResponse) {
 }
 
 /** ギャラリーの保存先を、メモリーの中の Postgres にする。開発用サーバーを止めると消える */
-async function useLocalDatabase(server: ViteDevServer) {
+async function openLocalDatabase(): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
   const pg = new PGlite();
   await pg.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
-  const { setDb } = (await server.ssrLoadModule(
-    '/server/db.ts',
-  )) as typeof import('../server/db.js');
-  setDb({ query: async (text, params) => (await pg.query(text, params)).rows as never });
+  return { query: async (text, params) => (await pg.query(text, params)).rows as never };
 }
 
 /** 開発中に開いた別のサイトから、有料の API を呼ばせない。ブラウザ以外は Origin を付けない */

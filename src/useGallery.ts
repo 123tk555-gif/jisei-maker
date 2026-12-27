@@ -38,7 +38,7 @@ export function useGallery() {
     isOpen: status === 'ready' || status === 'failed',
     cheered,
     markCheered,
-    /** 初めにつながらなかったときだけ、つなぎ直す */
-    retry: () => (status === 'failed' ? connect() : undefined),
+    /** まだつながっていなければ、つなぎ直して、利用者の印をもらう */
+    prepare: () => (status === 'ready' ? Promise.resolve() : connect()),
   };
 }

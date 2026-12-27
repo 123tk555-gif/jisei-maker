@@ -15,7 +15,9 @@ export function usePosts<T extends GalleryPost>(
   load: (page: number) => Promise<{ posts: T[]; hasMore: boolean }>,
 ) {
   const [listing, setListing] = useState<Listing<T> | null>(null);
-  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const [failure, setFailure] = useState<{ key: string; page: number; message: string } | null>(
+    null,
+  );
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   /** 最後に始めた読み込み。それより前の返事は、遅れて届いても捨てる */
   const latest = useRef<object | null>(null);
@@ -36,7 +38,7 @@ export function usePosts<T extends GalleryPost>(
           });
         },
         (error: unknown) => {
-          if (latest.current === current) setFailure({ key, message: toMessage(error) });
+          if (latest.current === current) setFailure({ key, page, message: toMessage(error) });
         },
       )
       .finally(() => {
@@ -67,6 +69,8 @@ export function usePosts<T extends GalleryPost>(
     error: failure?.key === key ? failure.message : '',
     isLoadingMore,
     reload: () => read(1),
+    /** 失敗したページを、もう一度読む */
+    retry: () => void read(failure?.page ?? 1),
     readMore: () => {
       setIsLoadingMore(true);
       void read((shown?.page ?? 0) + 1);

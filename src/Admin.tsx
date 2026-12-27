@@ -112,7 +112,15 @@ function Desk({ onLeft }: { onLeft: () => void }) {
       <button type="button" onClick={() => void leave()}>
         出る
       </button>
-      <ChoiceBar legend="見る句" name="view" choices={VIEWS} value={view} onChange={setView} />
+      <ChoiceBar
+        legend="見る句"
+        name="view"
+        choices={VIEWS}
+        value={view}
+        // 操作のあとの読み直しと、切り替えた一覧の読み込みが重ならないようにする
+        disabled={isBusy}
+        onChange={setView}
+      />
       <PostList
         listing={listing}
         empty={view === 'flagged' ? '確かめる句はありません。' : 'まだ句がありません。'}

@@ -1,5 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { countCharacters, NICKNAME_MAX_LENGTH, type GalleryStatus } from '../../shared/schema';
+import {
+  countCharacters,
+  NICKNAME_MAX_LENGTH,
+  type GalleryPostResponse,
+} from '../../shared/schema';
 import { toMessage } from '../lib/api';
 import { publishPost } from '../lib/gallery-api';
 import type { Portrait, Verse } from '../useVerse';
@@ -7,11 +11,15 @@ import type { Portrait, Verse } from '../useVerse';
 interface PublishFormProps {
   verse: Verse & { galleryToken: string };
   portrait: Portrait;
+  /** 利用者の印（Cookie）がなければ、もらっておく */
+  onPrepare: () => Promise<void>;
   onOpenGallery: () => void;
+  onOpenMine: () => void;
 }
 
 /** 句をギャラリーに載せる欄。句ごとに作り直すこと（key に掲載券を渡す） */
-export function PublishForm({ verse, portrait, onOpenGallery }: PublishFormProps) {
+export function PublishForm(props: PublishFormProps) {
+  const { verse, portrait, onPrepare, onOpenGallery, onOpenMine } = props;
   const nicknameRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [nickname, setNickname] = useState('');
@@ -19,19 +27,23 @@ export function PublishForm({ verse, portrait, onOpenGallery }: PublishFormProps
   const [problem, setProblem] = useState('');
   const [error, setError] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [published, setPublished] = useState<GalleryStatus | null>(null);
+  const [published, setPublished] = useState<GalleryPostResponse | null>(null);
 
   if (published) {
     return (
       <div className="publish">
         <p tabIndex={-1} ref={focusOnMount}>
-          {published === 'visible'
-            ? 'ギャラリーに載せました。一覧に出るまで、10 秒ほどかかることがあります。'
-            : 'この句は、確認中のため見えません。'}
+          {describePublished(published)}
         </p>
-        <button type="button" onClick={onOpenGallery}>
-          ギャラリーを見る
-        </button>
+        {published.isNew ? (
+          <button type="button" onClick={onOpenGallery}>
+            ギャラリーを見る
+          </button>
+        ) : (
+          <button type="button" onClick={onOpenMine}>
+            載せた内容を確かめる
+          </button>
+        )}
       </div>
     );
   }
@@ -56,7 +68,8 @@ export function PublishForm({ verse, portrait, onOpenGallery }: PublishFormProps
     setIsSending(true);
     setError('');
     try {
-      const { status } = await publishPost({
+      await onPrepare();
+      const reply = await publishPost({
         galleryToken: verse.galleryToken,
         ...(portrait.status === 'done' && portrait.galleryToken
           ? { face: { token: portrait.galleryToken, data: portrait.face.src.split(',')[1]! } }
@@ -64,7 +77,7 @@ export function PublishForm({ verse, portrait, onOpenGallery }: PublishFormProps
         ...(name ? { nickname: name } : {}),
         ...(showsWorry ? { worry: verse.worry } : {}),
       });
-      setPublished(status);
+      setPublished(reply);
     } catch (reason) {
       setError(toMessage(reason));
       setIsSending(false);
@@ -125,6 +138,14 @@ export function PublishForm({ verse, portrait, onOpenGallery }: PublishFormProps
       </button>
     </form>
   );
+}
+
+/** 返事が届かずに送り直すと、前の内容で載っていることがある。変えたつもりの内容と違うおそれを伝える */
+function describePublished({ status, isNew }: GalleryPostResponse): string {
+  if (status === 'hidden')
+    return 'この句はすでに載せてあり、確認中のため、ほかの人には見えません。';
+  if (isNew) return 'ギャラリーに載せました。一覧に出るまで、10 秒ほどかかることがあります。';
+  return 'この句は、前に送った内容で、すでに載っています。呼び名や出来事の見せ方は、今回の内容には変わっていません。見せたくないものがあれば、取り下げてください。';
 }
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();

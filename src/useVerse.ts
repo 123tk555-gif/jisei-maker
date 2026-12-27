@@ -49,8 +49,9 @@ export function useVerse() {
     }
   };
 
-  const compose = async (request: GenerateRequest) => {
-    if (isBusy.current) return;
+  /** 届いたものの種類を返す。失敗したときと、二重に頼まれたときは null */
+  const compose = async (request: GenerateRequest): Promise<Result['kind'] | null> => {
+    if (isBusy.current) return null;
     isBusy.current = true;
     setIsComposing(true);
     setError('');
@@ -59,15 +60,17 @@ export function useVerse() {
       portraitRequest.current?.abort();
       if (reply.kind === 'care') {
         setResult({ kind: 'care' });
-        return;
+        return 'care';
       }
       const { worry, personaId } = request;
       const { lines, portraitToken, galleryToken } = reply;
       const verse = { worry, personaId, lines, portraitToken, galleryToken };
       if (portraitToken) void drawPortrait(verse);
       else setResult({ kind: 'ku', verse, portrait: { status: 'resting' } });
+      return 'ku';
     } catch (reason) {
       setError(toMessage(reason));
+      return null;
     } finally {
       isBusy.current = false;
       setIsComposing(false);

@@ -10,7 +10,7 @@ interface PostListProps<T extends GalleryPost> {
 
 /** 読み込み中・失敗・空・続きを、どの一覧でも同じように見せる */
 export function PostList<T extends GalleryPost>({ listing, empty, children }: PostListProps<T>) {
-  const { posts, hasMore, error, isLoadingMore, readMore, reload } = listing;
+  const { posts, hasMore, error, isLoadingMore, readMore, retry } = listing;
   return (
     <>
       {posts && posts.length > 0 && (
@@ -26,7 +26,7 @@ export function PostList<T extends GalleryPost>({ listing, empty, children }: Po
       </p>
       <p role="alert">{error}</p>
       {error ? (
-        <button type="button" onClick={() => (posts ? readMore() : void reload())}>
+        <button type="button" onClick={retry}>
           もう一度読み込む
         </button>
       ) : (

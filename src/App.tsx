@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { GenerateRequest } from '../shared/schema';
 import { About } from './components/About';
 import { Gallery } from './components/Gallery';
 import { Helplines } from './components/Helplines';
@@ -16,26 +17,42 @@ export function App() {
   const gallery = useGallery();
   const { result, isComposing, error, compose, drawPortrait } = useVerse();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  /** 見出しへ移ったことのある結果 */
+  const visited = useRef<object | null>(null);
 
   /** 顔が届いただけでは変わらず、新しい句か案内が届いたときに変わる */
-  const arrival = result?.kind === 'ku' ? result.verse : result;
+  const arrival: object | null = result?.kind === 'ku' ? result.verse : result;
   useEffect(() => {
-    if (!arrival) return;
+    // ほかの画面を開いている間は待ち、戻ったときに移る
+    if (!arrival || view !== 'verse' || visited.current === arrival) return;
+    visited.current = arrival;
     // 次の出来事を書いている途中なら、じゃまをしない。ただし相談の案内は、見落とさないよう必ず見せる
     const isTyping = document.activeElement?.id === 'worry';
     if (isTyping && !('kind' in arrival)) return;
     headingRef.current?.focus({ preventScroll: true });
     headingRef.current?.scrollIntoView({ block: 'start' });
-  }, [arrival]);
+  }, [arrival, view]);
 
-  const openGallery = () => {
-    void gallery.retry();
-    setView('gallery');
+  /** ほかの画面へ移ったときの結果。これと違えば、見ていない結果が届いている */
+  const [leftWith, setLeftWith] = useState<object | null>(null);
+  const isUnseen = view !== 'verse' && arrival !== leftWith;
+
+  const request = async (verse: GenerateRequest) => {
+    // 相談の案内は、ほかの画面を開いていても見落とさないようにする
+    if ((await compose(verse)) === 'care') setView('verse');
+  };
+
+  const leaveTo = (next: View) => {
+    if (view === 'verse') setLeftWith(arrival);
+    setView(next);
     window.scrollTo({ top: 0 });
   };
+  const openGallery = () => {
+    void gallery.prepare();
+    leaveTo('gallery');
+  };
   const openMine = () => {
-    setView('mine');
-    window.scrollTo({ top: 0 });
+    leaveTo('mine');
   };
 
   let progress = '';
@@ -93,7 +110,7 @@ export function App() {
 
         {/* 書きかけの入力と、できた句を残すため、隠すだけにする */}
         <div hidden={view !== 'verse'}>
-          <VerseForm isComposing={isComposing} onSubmit={(request) => void compose(request)} />
+          <VerseForm isComposing={isComposing} onSubmit={(verse) => void request(verse)} />
 
           {result?.kind === 'ku' && (
             <section className="result" aria-labelledby="result-heading">
@@ -117,7 +134,7 @@ export function App() {
                 disabled={isComposing}
                 onClick={() => {
                   const { worry, personaId, lines } = result.verse;
-                  void compose({ worry, personaId, previousLines: lines });
+                  void request({ worry, personaId, previousLines: lines });
                 }}
               >
                 もう一句
@@ -127,7 +144,9 @@ export function App() {
                   key={result.verse.galleryToken}
                   verse={{ ...result.verse, galleryToken: result.verse.galleryToken }}
                   portrait={result.portrait}
+                  onPrepare={gallery.prepare}
                   onOpenGallery={openGallery}
+                  onOpenMine={openMine}
                 />
               )}
             </section>
@@ -147,14 +166,14 @@ export function App() {
               </p>
             </section>
           )}
+        </div>
 
-          <div className="notice">
-            {/* 詠み終わったことは見れば分かるので、読み上げだけにする */}
-            <p role="status" className={isComposing ? undefined : 'visually-hidden'}>
-              {progress}
-            </p>
-            <p role="alert">{error}</p>
-          </div>
+        <div className="notice">
+          {/* 詠み終わったことは見れば分かるので、読み上げだけにする */}
+          <p role="status" className={isComposing || isUnseen ? undefined : 'visually-hidden'}>
+            {progress}
+          </p>
+          <p role="alert">{error}</p>
         </div>
       </main>
       <footer>

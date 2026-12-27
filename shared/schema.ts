@@ -58,7 +58,8 @@ export const galleryPostRequestSchema = z.object({
 });
 export type GalleryPostRequest = z.infer<typeof galleryPostRequestSchema>;
 export type GalleryStatus = 'visible' | 'hidden';
-export type GalleryPostResponse = { id: string; status: GalleryStatus };
+/** isNew が false なら、前に送った内容ですでに載っていて、今回の内容では変えていない */
+export type GalleryPostResponse = { id: string; status: GalleryStatus; isNew: boolean };
 
 /** ギャラリーに並ぶ句 */
 export interface GalleryPost {

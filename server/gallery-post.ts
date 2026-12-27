@@ -56,7 +56,7 @@ export async function publish(request: Request, secret: string): Promise<Gallery
       [ku.id],
     );
     if (withdrawn.length > 0) throw new AppError('invalid_gallery_token');
-    return { id: ku.id, status: 'visible' };
+    return { id: ku.id, status: 'visible', isNew: true };
   }
 
   const [existing] = await query<Pick<GalleryPostResponse, 'status'>>(
@@ -65,7 +65,7 @@ export async function publish(request: Request, secret: string): Promise<Gallery
   );
   // 取り下げた・消した句
   if (!existing) throw new AppError('invalid_gallery_token');
-  return { id: ku.id, status: existing.status };
+  return { id: ku.id, status: existing.status, isNew: false };
 }
 
 function readFace(ku: GalleryKu, face: GalleryPostRequest['face'], secret: string): Buffer | null {
