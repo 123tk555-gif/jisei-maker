@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.js",
     "test:live": "vitest run --config vitest.live.config.ts generate.live",
     "test:live:portrait": "vitest run --config vitest.live.config.ts portrait.live"
   },
@@ -23,11 +24,14 @@
     "@fontsource/shippori-mincho": "^6.0.0",
     "@fontsource/yuji-syuku": "^6.0.0",
     "@google/genai": "^3.12.0",
+    "@neondatabase/serverless": "^1.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^10.0.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",

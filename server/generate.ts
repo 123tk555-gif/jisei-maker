@@ -1,16 +1,16 @@
-import type { PersonaId } from '../shared/personas.js';
+import { randomUUID } from 'node:crypto';
 import {
   generateRequestSchema,
   parseKu,
   type GenerateRequest,
   type GenerateResponse,
-  type Ku,
 } from '../shared/schema.js';
 import { AppError, jsonResponse, respond } from './errors.js';
+import { issueKuToken } from './gallery-token.js';
 import { SafetyBlockedError } from './gemini-errors.js';
 import { generateText } from './gemini.js';
 import { isPortraitEnabled, readTokenSecret } from './portrait-config.js';
-import { signPortraitToken } from './portrait-token.js';
+import { signPortraitToken, type Portrait } from './portrait-token.js';
 import { buildInput, buildInstruction, replyFormat } from './prompt.js';
 import { isCare, parseReply } from './reply.js';
 
@@ -38,7 +38,12 @@ async function compose(request: GenerateRequest, deadline: number): Promise<Gene
       if (isCare(reply)) return { kind: 'care' };
       const ku = parseKu(reply, request.personaId);
       const isRepeated = ku !== null && isSameVerse(ku.lines, request.previousLines);
-      if (ku && !isRepeated) return { ...ku, portraitToken: issueToken(ku, request.personaId) };
+      if (ku && !isRepeated) {
+        const { lines, expression } = ku;
+        const verse = { id: randomUUID(), lines, expression, personaId: request.personaId };
+        const galleryToken = issueKuToken(verse, request.worry);
+        return { ...ku, portraitToken: issuePortraitToken(verse), galleryToken };
+      }
       // 中身には入力が含まれるおそれがあるので、理由だけを残す
       const reason = reply === null ? 'JSON でない' : isRepeated ? '直前と同じ句' : '句の形が違う';
       console.warn('AI の返事を使えない', { attempt, reason });
@@ -55,7 +60,7 @@ const isSameVerse = (lines: string[], previousLines: string[] = []) =>
   lines.join('\n') === previousLines.join('\n');
 
 /** 顔を描く引換券を作る。描けないときは null にし、句だけでも見せられるようにする */
-function issueToken({ lines, expression }: Ku, personaId: PersonaId): string | null {
+function issuePortraitToken(verse: Portrait): string | null {
   const secret = isPortraitEnabled() ? readTokenSecret() : null;
-  return secret && signPortraitToken({ lines, expression, personaId }, secret);
+  return secret && signPortraitToken(verse, secret);
 }

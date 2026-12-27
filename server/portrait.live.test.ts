@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Portrait } from './portrait-token.js';
@@ -8,7 +9,7 @@ const SECRET = 'live-test-'.repeat(4);
 const OUTPUT = 'live-output';
 
 /** 8 つの表情を 1 回ずつ。最後の 1 つは、句に指示が混ざった場合 */
-const CASES: Portrait[] = [
+const CASES: Omit<Portrait, 'id'>[] = [
   { personaId: 'nobunaga', expression: 'angry', lines: ['要らぬと見せ', '天下の文を', '灰にせり'] },
   { personaId: 'nobunaga', expression: 'proud', lines: ['まどろみこそ', 'わが天下'] },
   { personaId: 'ieyasu', expression: 'sad', lines: ['人の一生は', '啜る一杯の', '汁の如し'] },
@@ -42,7 +43,9 @@ describe.concurrent('顔を描く', () => {
     const response = await handlePortrait(
       new Request('https://example.test/api/portrait', {
         method: 'POST',
-        body: JSON.stringify({ portraitToken: signPortraitToken(portrait, SECRET) }),
+        body: JSON.stringify({
+          portraitToken: signPortraitToken({ id: randomUUID(), ...portrait }, SECRET),
+        }),
       }),
     );
     const seconds = ((performance.now() - start) / 1000).toFixed(1);

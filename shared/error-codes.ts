@@ -9,5 +9,12 @@ export const ERROR_CODES = [
   'ai_invalid_response',
   'ai_unavailable',
   'timeout',
+  'gallery_disabled',
+  'gallery_failed',
+  'invalid_post',
+  'invalid_gallery_token',
+  'forbidden_word',
+  'no_visitor',
+  'wrong_origin',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

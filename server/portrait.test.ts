@@ -8,6 +8,7 @@ import { handlePortrait } from './portrait.js';
 
 const KEY = 'test-secret-key';
 const SECRET = 's'.repeat(32);
+const ID = '00000000-0000-4000-8000-000000000001';
 const VERSE = ['寝坊とは', '天下を夢に', '見た証'];
 const KU = { kind: 'ku', lines: VERSE, expression: 'laughing' };
 const JPEG = Buffer.from('new-image').toString('base64');
@@ -16,7 +17,11 @@ const fetchMock = vi.fn<typeof fetch>();
 const log = vi.fn();
 
 const token = (now = Date.now()) =>
-  signPortraitToken({ lines: VERSE, personaId: 'basho', expression: 'laughing' }, SECRET, now);
+  signPortraitToken(
+    { id: ID, lines: VERSE, personaId: 'basho', expression: 'laughing' },
+    SECRET,
+    now,
+  );
 const post = (body: unknown = { portraitToken: token() }) =>
   new Request('https://example.test/api/portrait', { method: 'POST', body: JSON.stringify(body) });
 const json = (status: number, body: unknown) =>
@@ -43,6 +48,7 @@ beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', KEY);
   vi.stubEnv('GEMINI_IMAGE_MODEL', undefined);
   vi.stubEnv('PORTRAIT_ENABLED', 'true');
+  vi.stubEnv('GALLERY_ENABLED', undefined);
   vi.stubEnv('PORTRAIT_TOKEN_SECRET', SECRET);
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(console, method).mockImplementation(log);
@@ -80,7 +86,11 @@ describe('顔を返す', () => {
     const response = await POST(post({ portraitToken: ku.portraitToken }));
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual({ mimeType: 'image/jpeg', data: JPEG });
+    expect(await response.json()).toEqual({
+      mimeType: 'image/jpeg',
+      data: JPEG,
+      galleryToken: null,
+    });
   });
 
   it('Google 側に保存させず、人物の基準の絵と、表情と、題材の句を渡す', async () => {

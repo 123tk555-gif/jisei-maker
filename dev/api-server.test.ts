@@ -23,7 +23,8 @@ afterAll(() => server.close());
 const post = (path: string, body: unknown) =>
   fetch(`${origin}api/${path}`, { method: 'POST', body: JSON.stringify(body) });
 
-it('手元の開発用サーバーで、句の API を動かす', async () => {
+// 初めの 1 回は部品を読み込むので、混んだパソコンでは時間がかかる
+it('手元の開発用サーバーで、句の API を動かす', { timeout: 20_000 }, async () => {
   const response = await post('generate', { worry: '' });
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({ error: { code: 'invalid_input' } });

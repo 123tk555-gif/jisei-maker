@@ -6,6 +6,7 @@ const SECRET = 's'.repeat(32);
 const NOW = Date.parse('2026-12-26T00:00:00Z');
 const MINUTE = 60_000;
 const portrait = {
+  id: '00000000-0000-4000-8000-000000000001',
   lines: ['寝坊とは', '天下を夢に', '見た証'],
   personaId: 'nobunaga',
   expression: 'proud',
