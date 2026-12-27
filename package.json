@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.js",
     "test:live": "vitest run --config vitest.live.config.ts generate.live",
     "test:live:portrait": "vitest run --config vitest.live.config.ts portrait.live"
   },

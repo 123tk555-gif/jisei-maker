@@ -12,6 +12,13 @@ const ERRORS: Record<ErrorCode, readonly [status: number, message: string]> = {
   ai_invalid_response: [502, 'うまく詠めませんでした。もう一度お試しください。'],
   ai_unavailable: [502, 'AI につながりませんでした。もう一度お試しください。'],
   timeout: [504, '時間がかかりすぎたため、中断しました。もう一度お試しください。'],
+  gallery_disabled: [503, 'ギャラリーはお休みです。'],
+  gallery_failed: [500, 'ギャラリーにつながりませんでした。もう一度お試しください。'],
+  invalid_post: [400, '呼び名は、改行なしの 20 文字までで入れてください。'],
+  invalid_gallery_token: [400, 'この句は、ギャラリーに載せられません。'],
+  forbidden_word: [422, '載せられない言葉が含まれています。'],
+  no_visitor: [400, 'ブラウザで Cookie を使えるようにして、画面を開き直してください。'],
+  wrong_origin: [403, 'この画面からは操作できません。'],
 };
 
 /** 画面に返すエラー */

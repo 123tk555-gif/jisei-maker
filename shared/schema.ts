@@ -34,10 +34,27 @@ export const kuFields = { ...verseFields, personaId: z.enum(PERSONA_IDS) };
 const kuSchema = z.object({ kind: z.literal('ku'), ...verseFields });
 export type Ku = z.infer<typeof kuSchema>;
 
-export type GenerateResponse = (Ku & { portraitToken: string | null }) | { kind: 'care' };
+export type GenerateResponse =
+  (Ku & { portraitToken: string | null; galleryToken: string | null }) | { kind: 'care' };
 
 export const portraitRequestSchema = z.object({ portraitToken: z.string().max(4000) });
-export type PortraitResponse = { mimeType: string; data: string };
+/** galleryToken は、描いた顔をギャラリーに載せるときの券 */
+export type PortraitResponse = { mimeType: string; data: string; galleryToken: string | null };
+
+export const NICKNAME_MAX_LENGTH = 20;
+
+export const galleryPostRequestSchema = z.object({
+  galleryToken: z.string().max(4000),
+  face: z.object({ token: z.string().max(4000), data: z.string() }).optional(),
+  // 文字の向きを変える文字は、一覧の見た目を崩せるので断る
+  nickname: singleLine(NICKNAME_MAX_LENGTH)
+    .refine((text) => !/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(text))
+    .optional(),
+  /** 本人が「出来事も見せる」を選んだときだけ送る */
+  worry: singleLine(WORRY_MAX_LENGTH).optional(),
+});
+export type GalleryPostRequest = z.infer<typeof galleryPostRequestSchema>;
+export type GalleryPostResponse = { id: string; status: 'visible' | 'hidden' };
 
 /** AI の返事が決めた形の句なら返し、違えば null を返す */
 export function parseKu(value: unknown, personaId: PersonaId): Ku | null {

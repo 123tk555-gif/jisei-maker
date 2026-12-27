@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { portraitRequestSchema, type PortraitResponse } from '../shared/schema.js';
 import { AppError, jsonResponse, respond } from './errors.js';
+import { issueFaceToken } from './gallery-token.js';
 import { generateImage } from './gemini.js';
 import { isPortraitEnabled, readTokenSecret } from './portrait-config.js';
 import { buildPortraitInstruction, buildPortraitSubject } from './portrait-prompt.js';
@@ -24,7 +25,7 @@ async function draw(request: Request, timeoutMs: number): Promise<PortraitRespon
   const portrait = body.success && verifyPortraitToken(body.data.portraitToken, secret);
   if (!portrait) throw new AppError('invalid_token');
 
-  const { personaId, expression, lines } = portrait;
+  const { id, personaId, expression, lines } = portrait;
   const base = await readFile(new URL(`./portraits/${personaId}.jpg`, import.meta.url));
   const image = await generateImage({
     instruction: buildPortraitInstruction(personaId, expression),
@@ -36,5 +37,5 @@ async function draw(request: Request, timeoutMs: number): Promise<PortraitRespon
     console.error('顔の絵が大きすぎます', { length: image.data.length });
     throw new AppError('portrait_failed');
   }
-  return image;
+  return { ...image, galleryToken: issueFaceToken(id, Buffer.from(image.data, 'base64')) };
 }
