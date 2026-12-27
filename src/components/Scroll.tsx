@@ -8,7 +8,7 @@ import {
   scrollText,
   type ScrollContent,
 } from '../lib/scroll';
-import { canShare, saveImage, shareImage } from '../lib/share';
+import { buildXPostUrl, canShare, copyImage, saveImage, shareImage } from '../lib/share';
 
 /** 字体をこれより長く待つなら、先に端末の字体で描く */
 const FONT_TIMEOUT_MS = 8_000;
@@ -33,6 +33,13 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   const [isSharing, setIsSharing] = useState(false);
   /** 共有に失敗した句。待つ間に顔が届いて画像が変わっても、失敗を伝えられるように句で覚える */
   const [unsharedLines, setUnsharedLines] = useState<string[] | null>(null);
+
+  /** X に付ける画像を用意した句と画像。顔が届いて画像が変わっても、同じ句の間は案内を残す */
+  const [prepared, setPrepared] = useState<{
+    lines: string[];
+    file: File;
+    isCopied: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -84,6 +91,10 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
     if (!isDone) setUnsharedLines(lines);
   };
 
+  const prepareXPost = async (target: File) => {
+    setPrepared({ lines, file: target, isCopied: await copyImage(target) });
+  };
+
   return (
     <section className="scroll" aria-label="できた掛け軸">
       <canvas
@@ -115,10 +126,44 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
           共有する
         </button>
       )}
+      <button type="button" disabled={!file} onClick={() => file && void prepareXPost(file)}>
+        X にポスト
+      </button>
+      {prepared?.lines === lines && (
+        <div className="x-guide">
+          <p id="x-guide">
+            {prepared.isCopied
+              ? '画像をコピーしました。投稿画面の文章の欄を長押しし（パソコンでは Ctrl か ⌘ と V）、「貼り付け」を選んでください。貼り付けられないときは、画像を端末に残してから、投稿画面の画像のボタンで選んでください。'
+              : '画像をコピーできませんでした。画像を端末に残してから、投稿画面の画像のボタンで選んでください。'}
+            {file && canShare(file)
+              ? '画像は、iPhone や iPad では「共有する」を押して「画像を保存」を選び、ほかの端末では「画像を保存」を押して残します。'
+              : '画像は「画像を保存」を押して残します。'}
+            残せないときは、Safari か Chrome でこのページを開き直すか、画面の写真を撮ってください。
+          </p>
+          <p role="status">
+            {prepared.file !== file &&
+              (prepared.isCopied
+                ? '顔が入るなどして、画像が新しくなりました。もう一度「X にポスト」を押してください。端末に残した画像があれば、残し直してください。'
+                : '顔が入るなどして、画像が新しくなりました。もう一度、画像を端末に残してください。')}
+          </p>
+          <a
+            href={buildXPostUrl(personaId, lines)}
+            target="_blank"
+            rel="noreferrer"
+            aria-describedby="x-guide"
+            // 押したあと、続けて開けるようにする
+            ref={focusOnMount}
+          >
+            X の投稿画面を開く
+          </a>
+        </div>
+      )}
       <p role="status">{message}</p>
     </section>
   );
 }
+
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 const wait = (ms: number) =>
   new Promise<false>((resolve) => window.setTimeout(() => resolve(false), ms));

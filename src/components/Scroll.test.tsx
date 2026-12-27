@@ -14,9 +14,21 @@ const load = vi.fn<(font: string, text: string) => Promise<unknown>>();
 const draw = vi.mocked(drawScroll);
 const click = vi.fn();
 const share = vi.fn<(data: ShareData) => Promise<void>>();
+const copy = vi.fn<(items: { data: Record<string, Blob> }[]) => Promise<void>>();
 
 const button = (name: string) => screen.getByRole('button', { name });
 const ready = () => waitFor(() => expect(button('画像を保存')).toBeEnabled());
+
+function allowCopying() {
+  copy.mockResolvedValue();
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: copy } });
+  vi.stubGlobal(
+    'ClipboardItem',
+    class {
+      constructor(readonly data: Record<string, Blob>) {}
+    },
+  );
+}
 
 function allowSharing(canShare: boolean) {
   Object.assign(navigator, { share, canShare: () => canShare });
@@ -43,6 +55,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+  Reflect.deleteProperty(navigator, 'clipboard');
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'share');
   Reflect.deleteProperty(navigator, 'canShare');
   Reflect.deleteProperty(document, 'fonts');
@@ -289,5 +303,92 @@ describe('保存と共有', () => {
       expect(screen.getByRole('status')).toHaveTextContent('画像を作れませんでした'),
     );
     expect(button('画像を保存')).toBeDisabled();
+  });
+});
+
+describe('X にポスト', () => {
+  const link = () => screen.queryByRole('link', { name: 'X の投稿画面を開く' });
+
+  it('画像をコピーし、貼り付け方と投稿画面へのリンクを出す', async () => {
+    allowCopying();
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    expect(link()).toBeNull();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    expect(copy.mock.lastCall![0][0]!.data['image/png']).toMatchObject({
+      name: 'jisei-nobunaga.png',
+    });
+    expect(screen.getByText(/画像をコピーしました/)).toBeInTheDocument();
+    expect(link()!.getAttribute('href')).toContain('https://x.com/intent/tweet?text=');
+    expect(link()).toHaveAttribute('target', '_blank');
+    expect(link()).toHaveFocus();
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['コピーの機能がない', () => {}],
+    [
+      'コピーを断られた',
+      () => {
+        allowCopying();
+        copy.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+      },
+    ],
+  ])('%sときは、保存できたと決めつけず、画像の残し方を伝える', async (_, prepare) => {
+    prepare();
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    expect(click).not.toHaveBeenCalled();
+    const guide = screen.getByText(/画像をコピーできませんでした/);
+    // 画面にないボタンは勧めない
+    expect(guide).not.toHaveTextContent('共有する');
+    expect(guide).toHaveTextContent(/Safari か Chrome/);
+    expect(link()).toBeInTheDocument();
+  });
+
+  it('共有できる端末では、iPhone の「写真」に入る残し方を伝える', async () => {
+    allowCopying();
+    allowSharing(true);
+    render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    const guide = screen.getByText(/画像をコピーしました/);
+    expect(guide).toHaveTextContent(/iPhone や iPad では「共有する」/);
+    expect(guide).toHaveTextContent(/Safari か Chrome/);
+  });
+
+  it('案内を見せている間に顔が届いたら、案内を残し、コピーし直すよう伝える', async () => {
+    allowCopying();
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    expect(screen.queryByText(/画像が新しくなりました/)).toBeNull();
+    rerender(<Scroll {...verse} face={face} />);
+    await waitFor(() => expect(screen.getByText(/画像が新しくなりました/)).toBeInTheDocument());
+    expect(link()).toHaveFocus();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    expect(screen.queryByText(/画像が新しくなりました/)).toBeNull();
+    expect(copy).toHaveBeenCalledTimes(2);
+  });
+
+  it('コピーできない端末で顔が届いたら、画像を残し直すよう伝える', async () => {
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    rerender(<Scroll {...verse} face={face} />);
+    const notice = await screen.findByText(/画像が新しくなりました/);
+    expect(notice).toHaveTextContent('もう一度、画像を端末に残してください');
+    expect(notice).not.toHaveTextContent('X にポスト');
+  });
+
+  it('句が変わったら、前の句の案内を消す', async () => {
+    allowCopying();
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    rerender(<Scroll {...verse} lines={['別の句']} face={null} />);
+    await ready();
+    expect(link()).toBeNull();
   });
 });
