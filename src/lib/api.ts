@@ -15,6 +15,9 @@ export class ApiError extends Error {
   }
 }
 
+export const toMessage = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'うまくいきませんでした。';
+
 const TIMEOUT = '時間がかかりすぎたため、中断しました。もう一度お試しください。';
 const UNKNOWN = 'うまくいきませんでした。もう一度お試しください。';
 const BROKEN_IMAGE = '届いた顔の絵を開けませんでした。もう一度お試しください。';
@@ -28,19 +31,26 @@ const MESSAGES = new Map([
 ]);
 
 export async function requestVerse(request: GenerateRequest): Promise<GenerateResponse> {
-  const reply = (await post('/api/generate', request, VERSE_TIMEOUT_MS)) as GenerateResponse | null;
+  const reply = (await send('POST', '/api/generate', {
+    body: request,
+    timeoutMs: VERSE_TIMEOUT_MS,
+  })) as GenerateResponse | null;
   const isValid = reply?.kind === 'care' || (reply?.kind === 'ku' && Array.isArray(reply.lines));
   if (!isValid) throw new ApiError('invalid_response', UNKNOWN);
   return reply;
 }
 
-/** 顔を頼み、すぐ描ける絵にして返す */
+/** 顔を頼み、すぐ描ける絵にして返す。galleryToken は、ギャラリーに載せるときの券 */
 export async function requestPortrait(
   portraitToken: string,
   signal: AbortSignal,
-): Promise<HTMLImageElement> {
+): Promise<{ image: HTMLImageElement; galleryToken: string | null }> {
   const body = { portraitToken };
-  const reply = await post('/api/portrait', body, PORTRAIT_TIMEOUT_MS, signal);
+  const reply = await send('POST', '/api/portrait', {
+    body,
+    timeoutMs: PORTRAIT_TIMEOUT_MS,
+    signal,
+  });
   const face = reply as PortraitResponse | null;
   if (!face?.data) throw new ApiError('invalid_response', UNKNOWN);
   const image = new Image();
@@ -50,19 +60,29 @@ export async function requestPortrait(
   } catch {
     throw new ApiError('broken_image', BROKEN_IMAGE);
   }
-  return image;
+  return { image, galleryToken: face.galleryToken };
 }
 
-async function post(path: string, body: unknown, timeoutMs: number, signal?: AbortSignal) {
+interface SendOptions {
+  body?: unknown;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
+/** 依頼を送り、返事の JSON を読む。失敗は、画面に出せる文を持つ ApiError にそろえる */
+export async function send(method: string, path: string, options: SendOptions) {
+  const { body, timeoutMs, signal } = options;
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal?.addEventListener('abort', cancel);
   const timer = window.setTimeout(cancel, timeoutMs);
   try {
     const response = await fetch(path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
+      method,
+      ...(body !== undefined && {
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
       signal: controller.signal,
     });
     const text = await response.text();

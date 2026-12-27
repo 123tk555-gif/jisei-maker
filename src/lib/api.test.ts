@@ -37,9 +37,10 @@ it('句を頼み、返事を受け取る', async () => {
 });
 
 it('顔は、引換券だけを渡して頼む', async () => {
-  const face = { mimeType: 'image/jpeg', data: 'AAAA' };
+  const face = { mimeType: 'image/jpeg', data: 'AAAA', galleryToken: 'g' };
   fetchMock.mockResolvedValue(Response.json(face));
-  const image = await requestPortrait('t', signal);
+  const { image, galleryToken } = await requestPortrait('t', signal);
+  expect(galleryToken).toBe('g');
   expect(image.src).toBe('data:image/jpeg;base64,AAAA');
   expect(decode).toHaveBeenCalled();
   const [url, init] = fetchMock.mock.lastCall!;

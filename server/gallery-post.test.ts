@@ -145,7 +145,7 @@ describe('載せる', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     const [row, ...others] = await rows();
     expect(others).toEqual([]);
-    expect(await response.json()).toEqual({ id: row!.id, status: 'visible' });
+    expect(await response.json()).toEqual({ id: row!.id, status: 'visible', isNew: true });
     expect(row).toMatchObject({
       lines: KU.lines.join('\n'),
       persona_id: 'nobunaga',
@@ -194,7 +194,7 @@ describe('載せる', () => {
     await pg.exec(`update gallery_posts set status = 'hidden'`);
     const again = await publish({ galleryToken, nickname: '別名' }, { cookie });
     expect(again.status).toBe(200);
-    expect(await again.json()).toEqual({ ...(first as object), status: 'hidden' });
+    expect(await again.json()).toEqual({ ...(first as object), status: 'hidden', isNew: false });
     expect(await rows()).toMatchObject([{ nickname: null }]);
   });
 
