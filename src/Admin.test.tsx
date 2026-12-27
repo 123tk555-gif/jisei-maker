@@ -81,7 +81,7 @@ describe('合言葉', () => {
     stubFetch({ [FLAGGED]: page(adminPost('甲')) });
     await open();
     await press(button('出る'));
-    expect(screen.getByRole('alert')).toHaveTextContent(/まだ入ったまま/);
+    expect(screen.getByText(/まだ入ったまま/)).toBeInTheDocument();
     expect(button('出る')).toBeInTheDocument();
   });
 

@@ -1,11 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { About } from './components/About';
+import { Gallery } from './components/Gallery';
 import { Helplines } from './components/Helplines';
+import { MyPosts } from './components/MyPosts';
+import { PublishForm } from './components/PublishForm';
 import { Scroll } from './components/Scroll';
 import { VerseForm } from './components/VerseForm';
+import { useGallery } from './useGallery';
 import { useVerse, type Portrait } from './useVerse';
 
+type View = 'verse' | 'gallery' | 'mine';
+
 export function App() {
+  const [view, setView] = useState<View>('verse');
+  const gallery = useGallery();
   const { result, isComposing, error, compose, drawPortrait } = useVerse();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -19,6 +27,16 @@ export function App() {
     headingRef.current?.focus({ preventScroll: true });
     headingRef.current?.scrollIntoView({ block: 'start' });
   }, [arrival]);
+
+  const openGallery = () => {
+    void gallery.retry();
+    setView('gallery');
+    window.scrollTo({ top: 0 });
+  };
+  const openMine = () => {
+    setView('mine');
+    window.scrollTo({ top: 0 });
+  };
 
   let progress = '';
   if (isComposing) progress = '句を詠んでいます…';
@@ -35,68 +53,119 @@ export function App() {
           <p className="note">18 歳以上の受講生向けのアプリです。</p>
         </header>
 
-        <VerseForm isComposing={isComposing} onSubmit={(request) => void compose(request)} />
-
-        {result?.kind === 'ku' && (
-          <section className="result" aria-labelledby="result-heading">
-            <h2 id="result-heading" ref={headingRef} tabIndex={-1}>
-              詠み上げた一句
-            </h2>
-            <Scroll
-              personaId={result.verse.personaId}
-              lines={result.verse.lines}
-              face={result.portrait.status === 'done' ? result.portrait.face : null}
-            />
-            <p role="status">{describePortrait(result.portrait)}</p>
-            {result.portrait.status === 'failed' && result.portrait.canRetry && (
-              <button type="button" onClick={() => void drawPortrait(result.verse)}>
-                顔をもう一度描く
-              </button>
-            )}
+        {(gallery.isOpen || view !== 'verse') && (
+          <nav aria-label="画面の切り替え">
             <button
               type="button"
-              className="primary"
-              disabled={isComposing}
-              onClick={() => {
-                const { worry, personaId, lines } = result.verse;
-                void compose({ worry, personaId, previousLines: lines });
-              }}
+              aria-current={view === 'verse' ? 'page' : undefined}
+              onClick={() => setView('verse')}
             >
-              もう一句
+              句を詠む
             </button>
-          </section>
+            {gallery.isOpen && (
+              <button
+                type="button"
+                aria-current={view === 'gallery' ? 'page' : undefined}
+                onClick={openGallery}
+              >
+                みんなの辞世の句
+              </button>
+            )}
+          </nav>
         )}
 
-        {result?.kind === 'care' && (
-          <section className="care" aria-labelledby="care-heading">
-            <h2 id="care-heading" ref={headingRef} tabIndex={-1}>
-              つらい気持ちを抱えていませんか
+        {view === 'gallery' && (
+          <section aria-labelledby="gallery-heading">
+            <h2 id="gallery-heading" tabIndex={-1} ref={focusOnMount}>
+              みんなの辞世の句
             </h2>
-            <p>
-              書いてくださって、ありがとうございます。大切なことかもしれないので、句にはしませんでした。もし今つらいなら、ひとりで抱えずに、話を聞いてくれる人や窓口を頼ってください。
-            </p>
-            <Helplines />
-            <p className="note">
-              そうでなければ、行きちがいをお許しください。別の書き方で、もう一度お試しください。
-            </p>
+            <Gallery cheered={gallery.cheered} onCheered={gallery.markCheered} />
+          </section>
+        )}
+        {view === 'mine' && (
+          <section aria-labelledby="mine-heading">
+            <h2 id="mine-heading" tabIndex={-1} ref={focusOnMount}>
+              自分が載せた句
+            </h2>
+            <MyPosts />
           </section>
         )}
 
-        <div className="notice">
-          {/* 詠み終わったことは見れば分かるので、読み上げだけにする */}
-          <p role="status" className={isComposing ? undefined : 'visually-hidden'}>
-            {progress}
-          </p>
-          <p role="alert">{error}</p>
+        {/* 書きかけの入力と、できた句を残すため、隠すだけにする */}
+        <div hidden={view !== 'verse'}>
+          <VerseForm isComposing={isComposing} onSubmit={(request) => void compose(request)} />
+
+          {result?.kind === 'ku' && (
+            <section className="result" aria-labelledby="result-heading">
+              <h2 id="result-heading" ref={headingRef} tabIndex={-1}>
+                詠み上げた一句
+              </h2>
+              <Scroll
+                personaId={result.verse.personaId}
+                lines={result.verse.lines}
+                face={result.portrait.status === 'done' ? result.portrait.face : null}
+              />
+              <p role="status">{describePortrait(result.portrait)}</p>
+              {result.portrait.status === 'failed' && result.portrait.canRetry && (
+                <button type="button" onClick={() => void drawPortrait(result.verse)}>
+                  顔をもう一度描く
+                </button>
+              )}
+              <button
+                type="button"
+                className="primary"
+                disabled={isComposing}
+                onClick={() => {
+                  const { worry, personaId, lines } = result.verse;
+                  void compose({ worry, personaId, previousLines: lines });
+                }}
+              >
+                もう一句
+              </button>
+              {gallery.isOpen && result.verse.galleryToken && (
+                <PublishForm
+                  key={result.verse.galleryToken}
+                  verse={{ ...result.verse, galleryToken: result.verse.galleryToken }}
+                  portrait={result.portrait}
+                  onOpenGallery={openGallery}
+                />
+              )}
+            </section>
+          )}
+
+          {result?.kind === 'care' && (
+            <section className="care" aria-labelledby="care-heading">
+              <h2 id="care-heading" ref={headingRef} tabIndex={-1}>
+                つらい気持ちを抱えていませんか
+              </h2>
+              <p>
+                書いてくださって、ありがとうございます。大切なことかもしれないので、句にはしませんでした。もし今つらいなら、ひとりで抱えずに、話を聞いてくれる人や窓口を頼ってください。
+              </p>
+              <Helplines />
+              <p className="note">
+                そうでなければ、行きちがいをお許しください。別の書き方で、もう一度お試しください。
+              </p>
+            </section>
+          )}
+
+          <div className="notice">
+            {/* 詠み終わったことは見れば分かるので、読み上げだけにする */}
+            <p role="status" className={isComposing ? undefined : 'visually-hidden'}>
+              {progress}
+            </p>
+            <p role="alert">{error}</p>
+          </div>
         </div>
       </main>
       <footer>
         <p>AI が作った創作です。実在の人物の発言ではありません。</p>
-        <About />
+        <About onOpenMine={openMine} />
       </footer>
     </>
   );
 }
+
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 function describePortrait(portrait: Portrait): string {
   switch (portrait.status) {

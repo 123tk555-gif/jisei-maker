@@ -39,7 +39,17 @@ npm run dev
 2. 顔も描かせるときは、`PORTRAIT_ENABLED=true` にし、`PORTRAIT_TOKEN_SECRET` に 32 文字以上のでたらめな文字を入れる（作り方は `.env.example` に書いてある）
 3. `npm run dev` を流し、出てきた `http://localhost:5173/` を開く
 
+ギャラリーも動かすときは、`GALLERY_ENABLED=true` にし、`GALLERY_SECRET` と `GALLERY_ADMIN_PASSWORD` も入れます。手元では、保存先はメモリーの中のデータベースになり、`npm run dev` を止めると消えます（`DATABASE_URL` を書いても、本番のデータベースは使いません）。管理者の画面は、URL の終わりに `#admin` を付けて開きます。
+
 `.env.local` を変えたら、`npm run dev` を止めて流し直します。**1 回につき、句は約 0.0075 ドル、顔は約 0.034 ドルかかります。**
+
+## ギャラリーの表を作る
+
+本番のデータベース（Neon）に表を作るときに、`.env.local` の `DATABASE_URL` に接続先を入れてから流します。何度流しても、中身は消えません。
+
+```bash
+npm run db:migrate
+```
 
 ## 本物の AI で試す
 

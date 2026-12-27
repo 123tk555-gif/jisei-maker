@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GenerateRequest } from '../shared/schema';
-import { ApiError, requestPortrait, requestVerse } from './lib/api';
+import { ApiError, requestPortrait, requestVerse, toMessage } from './lib/api';
 
 export type Portrait =
   | { status: 'resting' }
   | { status: 'drawing' }
-  | { status: 'done'; face: HTMLImageElement }
+  | { status: 'done'; face: HTMLImageElement; galleryToken: string | null }
   | { status: 'failed'; message: string; canRetry: boolean };
 
 /** できた句と、そのもとになった依頼 */
 export interface Verse extends Pick<GenerateRequest, 'worry' | 'personaId'> {
   lines: string[];
   portraitToken: string | null;
+  /** ギャラリーに載せるときの券。止めている間は null */
+  galleryToken: string | null;
 }
 
 export type Result = { kind: 'care' } | { kind: 'ku'; verse: Verse; portrait: Portrait };
 
 /** 同じ引換券で頼み直しても、描けるようにならない失敗 */
 const FINAL_CODES = new Set(['invalid_token', 'portrait_disabled', 'not_ready']);
-
-const toMessage = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'うまくいきませんでした。';
 
 /** 句を頼み、できたら続けて顔を頼む。新しい句が届くまでは、前の句と顔をそのまま保つ */
 export function useVerse() {
@@ -42,7 +41,8 @@ export function useVerse() {
     };
     update({ status: 'drawing' });
     try {
-      update({ status: 'done', face: await requestPortrait(verse.portraitToken, signal) });
+      const { image, galleryToken } = await requestPortrait(verse.portraitToken, signal);
+      update({ status: 'done', face: image, galleryToken });
     } catch (reason) {
       const canRetry = !(reason instanceof ApiError && FINAL_CODES.has(reason.code));
       update({ status: 'failed', message: toMessage(reason), canRetry });
@@ -62,8 +62,8 @@ export function useVerse() {
         return;
       }
       const { worry, personaId } = request;
-      const { lines, portraitToken } = reply;
-      const verse = { worry, personaId, lines, portraitToken };
+      const { lines, portraitToken, galleryToken } = reply;
+      const verse = { worry, personaId, lines, portraitToken, galleryToken };
       if (portraitToken) void drawPortrait(verse);
       else setResult({ kind: 'ku', verse, portrait: { status: 'resting' } });
     } catch (reason) {
