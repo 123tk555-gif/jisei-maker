@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer, type ViteDevServer } from 'vite';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { apiServer } from './api-server';
 
 let server: ViteDevServer;
@@ -45,6 +45,29 @@ it('ほかのサイトから呼ばれたら断る（有料の API を使わせ�
 it('POST 以外は断る', async () => {
   expect((await fetch(`${origin}api/generate`)).status).toBe(405);
 });
+
+it(
+  'ギャラリーも、本番のデータベースの代わりに手元のもので動かす',
+  { timeout: 20_000 },
+  async () => {
+    expect((await fetch(`${origin}gallery-api/me`)).status).toBe(503);
+    vi.stubEnv('GALLERY_ENABLED', 'true');
+    vi.stubEnv('GALLERY_SECRET', 'g'.repeat(32));
+    vi.stubEnv('DATABASE_URL', '');
+    const me = await fetch(`${origin}gallery-api/me`);
+    expect(me.headers.get('set-cookie')).toContain('visitor=');
+    const list = await fetch(`${origin}gallery-api/posts?sort=new&page=1`);
+    expect(await list.json()).toEqual({ posts: [], hasMore: false });
+    const cookie = me.headers.get('set-cookie')!.split(';')[0]!;
+    const evil = { method: 'POST', headers: { cookie, origin: 'https://example.com' } };
+    expect((await fetch(`${origin}gallery-api/posts`, evil)).status).toBe(403);
+    const own = { method: 'POST', headers: { cookie, origin: new URL(origin).origin }, body: '{}' };
+    expect(await (await fetch(`${origin}gallery-api/posts`, own)).json()).toMatchObject({
+      error: { code: 'invalid_post' },
+    });
+    vi.unstubAllEnvs();
+  },
+);
 
 it('ない API は 404 を返す', async () => {
   expect((await post('../server/gemini', {})).status).not.toBe(200);

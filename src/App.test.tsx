@@ -24,6 +24,7 @@ const verse = (lines: string[], portraitToken: string | null = 'token') => ({
   lines,
   expression: 'proud',
   portraitToken,
+  galleryToken: null,
 });
 const failed = (code: string, message: string) => ({ error: { code, message } });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -46,6 +47,11 @@ beforeEach(() => {
   calls = [];
   HTMLImageElement.prototype.decode = async () => {};
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
+    // ギャラリーは、Gallery.test.tsx で確かめる
+    if (path.startsWith('/gallery-api/')) {
+      const error = { code: 'gallery_disabled', message: 'ギャラリーはお休みです。' };
+      return Promise.resolve(Response.json({ error }, { status: 503 }));
+    }
     return new Promise<Response>((resolve) => {
       calls.push({
         path,
