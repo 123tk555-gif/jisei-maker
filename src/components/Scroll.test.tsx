@@ -372,6 +372,16 @@ describe('X にポスト', () => {
     expect(copy).toHaveBeenCalledTimes(2);
   });
 
+  it('コピーできない端末で顔が届いたら、画像を残し直すよう伝える', async () => {
+    const { rerender } = render(<Scroll {...verse} face={null} />);
+    await ready();
+    await act(async () => fireEvent.click(button('X にポスト')));
+    rerender(<Scroll {...verse} face={face} />);
+    const notice = await screen.findByText(/画像が新しくなりました/);
+    expect(notice).toHaveTextContent('もう一度、画像を端末に残してください');
+    expect(notice).not.toHaveTextContent('X にポスト');
+  });
+
   it('句が変わったら、前の句の案内を消す', async () => {
     allowCopying();
     const { rerender } = render(<Scroll {...verse} face={null} />);
