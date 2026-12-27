@@ -62,6 +62,7 @@ beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', KEY);
   vi.stubEnv('GEMINI_TEXT_MODEL', undefined);
   vi.stubEnv('PORTRAIT_ENABLED', undefined);
+  vi.stubEnv('GALLERY_ENABLED', undefined);
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(console, method).mockImplementation(log);
   }
@@ -79,7 +80,7 @@ describe('句を返す', () => {
     const response = await POST(post());
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual({ ...KU, portraitToken: null });
+    expect(await response.json()).toEqual({ ...KU, portraitToken: null, galleryToken: null });
   });
 
   it('深刻な悩みなら、句を付けずに care だけを返す', async () => {
@@ -151,7 +152,11 @@ describe('エラーの種類の読み取り', () => {
     fetchMock
       .mockResolvedValueOnce(failed('Response blocked due to recitation.'))
       .mockResolvedValueOnce(aiReply(KU));
-    expect(await (await POST(post())).json()).toEqual({ ...KU, portraitToken: null });
+    expect(await (await POST(post())).json()).toEqual({
+      ...KU,
+      portraitToken: null,
+      galleryToken: null,
+    });
   });
 
   it.each([
@@ -227,7 +232,11 @@ describe('Google に送る中身', () => {
 
   it('深刻さの見立ては、画面にも記録にも出さない', async () => {
     fetchMock.mockResolvedValueOnce(aiReply({ concern: '兆しなし', ...KU }));
-    expect(await (await POST(post())).json()).toEqual({ ...KU, portraitToken: null });
+    expect(await (await POST(post())).json()).toEqual({
+      ...KU,
+      portraitToken: null,
+      galleryToken: null,
+    });
     expect(log).not.toHaveBeenCalled();
   });
 
@@ -289,7 +298,11 @@ describe('形の正しくない返事', () => {
     const again = { worry: WORRY, personaId: 'nobunaga', previousLines: KU.lines };
     const other = { ...KU, lines: ['遅刻とは', '戦の前の', '静けさよ'] };
     fetchMock.mockResolvedValueOnce(aiReply(KU)).mockResolvedValueOnce(aiReply(other));
-    expect(await (await POST(post(again))).json()).toEqual({ ...other, portraitToken: null });
+    expect(await (await POST(post(again))).json()).toEqual({
+      ...other,
+      portraitToken: null,
+      galleryToken: null,
+    });
 
     fetchMock.mockReset().mockImplementation(async () => aiReply(KU));
     await expectError(await POST(post(again)), 502, 'ai_invalid_response');
@@ -380,7 +393,7 @@ describe('エラー', () => {
     const reply = (await aiReply(KU).json()) as object;
     fetchMock.mockResolvedValueOnce(json(200, { ...reply, errors: [{ code: 'api_error' }] }));
     const response = await POST(post());
-    expect(await response.json()).toEqual({ ...KU, portraitToken: null });
+    expect(await response.json()).toEqual({ ...KU, portraitToken: null, galleryToken: null });
     expect(JSON.stringify(log.mock.calls)).toContain('api_error');
   });
 
