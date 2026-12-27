@@ -6,6 +6,7 @@ import { ADMIN_ROUTES } from './gallery-admin.js';
 import { publish } from './gallery-post.js';
 import { cheer, listCheered, report, uncheer, withdraw } from './gallery-reaction.js';
 import { ANY_ID, ID, jpegResponse, postId, type Context, type Route } from './gallery-route.js';
+import { isSameOrigin } from './origin.js';
 import { countHit, countRead } from './rate-limit.js';
 import { newVisitorCookie, readVisitor, requireVisitorHash } from './visitor.js';
 
@@ -109,10 +110,4 @@ function react<T>(
 function cacheable(response: Response, policy: string) {
   response.headers.set('cache-control', `public, ${policy}`);
   return response;
-}
-
-/** 別のサイトの画面からは書き込ませない */
-function isSameOrigin({ headers }: Request) {
-  const origin = headers.get('origin') ?? '';
-  return URL.canParse(origin) && new URL(origin).host === headers.get('host');
 }

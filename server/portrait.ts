@@ -3,6 +3,7 @@ import { portraitRequestSchema, type PortraitResponse } from '../shared/schema.j
 import { AppError, jsonResponse, respond } from './errors.js';
 import { issueFaceToken } from './gallery-token.js';
 import { generateImage } from './gemini.js';
+import { isFromOtherSite } from './origin.js';
 import { isPortraitEnabled, readTokenSecret } from './portrait-config.js';
 import { buildPortraitInstruction, buildPortraitSubject } from './portrait-prompt.js';
 import { verifyPortraitToken } from './portrait-token.js';
@@ -17,6 +18,8 @@ export const handlePortrait = (request: Request, { timeoutMs = TIMEOUT_MS } = {}
   respond(async () => jsonResponse(await draw(request, timeoutMs)));
 
 async function draw(request: Request, timeoutMs: number): Promise<PortraitResponse> {
+  // 別のサイトを開いた人のブラウザから、有料の AI を呼ばせない
+  if (isFromOtherSite(request)) throw new AppError('wrong_origin');
   if (!isPortraitEnabled()) throw new AppError('portrait_disabled');
   const secret = readTokenSecret();
   if (!secret) throw new AppError('not_ready');
