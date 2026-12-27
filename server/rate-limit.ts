@@ -3,12 +3,14 @@ import { AppError } from './errors.js';
 import { keyedHash } from './signed-token.js';
 
 /** 接続元ごとの、10 分あたりの上限 */
-const LIMITS = { post: 60 };
+const LIMITS = { post: 60, cheer: 600, report: 30 };
+const READ_LIMIT = 300;
+const WINDOW_MS = 10 * 60_000;
+/** 覚えておく接続元の数。超えたら、初めから数え直す */
+const MAX_SOURCES = 10_000;
 
 /** 上限に達していれば断る。ついでに、保存の期限が過ぎたものを片付ける */
 export async function countHit(action: keyof typeof LIMITS, request: Request, secret: string) {
-  // Vercel が付ける値。利用者が送った値は、Vercel が上書きする
-  const source = request.headers.get('x-real-ip') ?? 'unknown';
   const counted = await query(
     `with old_hits as (
        delete from gallery_hits where hit_at < now() - interval '24 hours'
@@ -21,7 +23,28 @@ export async function countHit(action: keyof typeof LIMITS, request: Request, se
        where action = $1 and source_hash = $2 and hit_at > now() - interval '10 minutes'
      ) < $3::int
      returning 1`,
-    [action, keyedHash('source', source, secret), LIMITS[action]],
+    [action, keyedHash('source', sourceOf(request), secret), LIMITS[action]],
   );
   if (counted.length === 0) throw new AppError('busy');
 }
+
+const reads = new Map<string, { count: number; resetAt: number }>();
+
+/**
+ * 控えさせずに読むものの上限。データベースを使わないよう、メモリーで数える。
+ * サーバーが複数動くと、その分だけ緩くなる
+ */
+export function countRead(request: Request) {
+  const now = Date.now();
+  const source = sourceOf(request);
+  let read = reads.get(source);
+  if (!read || now >= read.resetAt) {
+    if (reads.size >= MAX_SOURCES) reads.clear();
+    read = { count: 0, resetAt: now + WINDOW_MS };
+    reads.set(source, read);
+  }
+  if (++read.count > READ_LIMIT) throw new AppError('busy');
+}
+
+/** Vercel が付ける値。利用者が送った値は、Vercel が上書きする */
+const sourceOf = (request: Request) => request.headers.get('x-real-ip') ?? 'unknown';

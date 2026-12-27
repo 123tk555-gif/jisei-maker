@@ -9,14 +9,13 @@ import { AppError } from './errors.js';
 import { hasForbiddenWord } from './forbidden-words.js';
 import { isFaceOf, isWorryOf, verifyKuToken, type GalleryKu } from './gallery-token.js';
 import { countHit } from './rate-limit.js';
-import { hashVisitor, readVisitor } from './visitor.js';
+import { requireVisitorHash } from './visitor.js';
 
 const FACE_WIDTH = 480;
 
 /** 句をギャラリーに載せる。すでに載っていれば変えずに、今の状態を返す */
 export async function publish(request: Request, secret: string): Promise<GalleryPostResponse> {
-  const visitor = readVisitor(request, secret);
-  if (!visitor) throw new AppError('no_visitor');
+  const author = requireVisitorHash(request, secret);
   const body = galleryPostRequestSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) throw new AppError('invalid_post');
 
@@ -45,7 +44,7 @@ export async function publish(request: Request, secret: string): Promise<Gallery
       nickname ?? null,
       worry ?? null,
       face && (await shrink(face)),
-      hashVisitor(visitor, secret),
+      author,
     ],
   );
   if (inserted.length > 0) return { id: ku.id, status: 'visible' };

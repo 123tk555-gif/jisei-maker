@@ -19,6 +19,8 @@ const ERRORS: Record<ErrorCode, readonly [status: number, message: string]> = {
   forbidden_word: [422, '載せられない言葉が含まれています。'],
   no_visitor: [400, 'ブラウザで Cookie を使えるようにして、画面を開き直してください。'],
   wrong_origin: [403, 'この画面からは操作できません。'],
+  invalid_query: [400, 'この並べ方では見られません。'],
+  not_found: [404, 'この句は、もう見られません。'],
 };
 
 /** 画面に返すエラー */

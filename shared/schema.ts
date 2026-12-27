@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EXPRESSIONS, PERSONA_IDS, type PersonaId } from './personas.js';
+import { EXPRESSIONS, PERSONA_IDS, type Expression, type PersonaId } from './personas.js';
 
 export const WORRY_MAX_LENGTH = 60;
 export const LINE_MAX_LENGTH = 12;
@@ -57,7 +57,28 @@ export const galleryPostRequestSchema = z.object({
   worry: publicLine(WORRY_MAX_LENGTH).optional(),
 });
 export type GalleryPostRequest = z.infer<typeof galleryPostRequestSchema>;
-export type GalleryPostResponse = { id: string; status: 'visible' | 'hidden' };
+export type GalleryStatus = 'visible' | 'hidden';
+export type GalleryPostResponse = { id: string; status: GalleryStatus };
+
+/** ギャラリーに並ぶ句 */
+export interface GalleryPost {
+  id: string;
+  lines: string[];
+  personaId: PersonaId;
+  expression: Expression;
+  nickname: string | null;
+  worry: string | null;
+  /** 載せた時刻（ミリ秒） */
+  createdAt: number;
+  cheers: number;
+  faceUrl: string | null;
+}
+export type GallerySort = 'new' | 'cheers';
+export type GalleryListResponse = { posts: GalleryPost[]; hasMore: boolean };
+export type GalleryMineResponse = { posts: (GalleryPost & { status: GalleryStatus })[] };
+/** 自分があっぱれを送った句の番号 */
+export type GalleryMeResponse = { cheered: string[] };
+export type GalleryCheerResponse = { cheered: boolean; cheers: number };
 
 /** AI の返事が決めた形の句なら返し、違えば null を返す */
 export function parseKu(value: unknown, personaId: PersonaId): Ku | null {

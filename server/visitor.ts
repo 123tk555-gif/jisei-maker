@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { AppError } from './errors.js';
 import { keyedHash, openToken, signToken } from './signed-token.js';
 
 const COOKIE_NAME = 'visitor';
@@ -14,6 +15,13 @@ export function readVisitor(request: Request, secret: string): string | null {
     .uuid()
     .safeParse(openToken('visitor', token.slice(COOKIE_NAME.length + 1), secret));
   return visitor.success ? visitor.data : null;
+}
+
+/** 利用者の印を、保存するときの形で読む。なければ断る */
+export function requireVisitorHash(request: Request, secret: string): string {
+  const visitor = readVisitor(request, secret);
+  if (!visitor) throw new AppError('no_visitor');
+  return hashVisitor(visitor, secret);
 }
 
 /** 新しい利用者の印を渡す Set-Cookie の値 */
