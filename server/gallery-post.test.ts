@@ -39,7 +39,7 @@ beforeAll(async () => {
 afterAll(() => pg.close());
 
 beforeEach(async () => {
-  await pg.exec('truncate gallery_posts, gallery_removed, gallery_hits');
+  await pg.exec('truncate gallery_posts, gallery_removed, gallery_hits cascade');
   setDb({ query: async (text, params) => (await pg.query(text, params)).rows as never });
   fetchMock.mockReset();
   log.mockReset();
@@ -351,7 +351,7 @@ describe('断る', () => {
 
   it('ない道は 404', async () => {
     expect((await GET(new Request(`https://${HOST}/gallery-api/other`))).status).toBe(404);
-    expect((await GET(new Request(`https://${HOST}/gallery-api/posts`))).status).toBe(405);
+    expect((await GET(new Request(`https://${HOST}/gallery-api/posts/x/cheer`))).status).toBe(405);
   });
 });
 
