@@ -133,15 +133,16 @@ describe('句の操作', () => {
     });
   });
 
-  it('操作の返事を待つ間は、見る句を切り替えられない', async () => {
+  it('操作の返事を待つ間は、見る句を切り替えられず、続きも読めない', async () => {
     const hiding = later();
     stubFetch({
-      [FLAGGED]: page(adminPost('甲', { reports: 1 })),
+      [FLAGGED]: [200, { posts: [adminPost('甲', { reports: 1 })], hasMore: true }],
       'POST admin/posts/甲/hide': hiding.wait,
     });
     await open();
     await press(card('甲の句').getByRole('button', { name: '隠す' }));
     expect(screen.getByRole('radio', { name: 'すべての句' })).toBeDisabled();
+    expect(button('もっと見る')).toBeDisabled();
     await hiding.answer([200, { done: true }]);
     await settle();
     expect(screen.getByRole('radio', { name: 'すべての句' })).toBeEnabled();

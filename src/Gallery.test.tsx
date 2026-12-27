@@ -204,6 +204,56 @@ describe('載せる', () => {
     expect(screen.getByRole('heading', { name: '自分が載せた句' })).toBeVisible();
   });
 
+  it('載せている間は次の句を頼めず、詠んでいる間は載せられない（結果を見失わないように）', async () => {
+    const sending = later();
+    let verse = later();
+    stubFetch({ ...ME, 'POST /api/generate': () => verse.wait(), 'POST posts': sending.wait });
+    await compose();
+    await verse.answer([200, VERSE]);
+    await settle();
+    await click('ギャラリーに載せる');
+
+    verse = later();
+    await click('もう一句');
+    expect(button('この内容で載せる')).toBeDisabled();
+    await verse.answer(failure(429, 'busy', '混み合っています。'));
+    await settle();
+
+    await click('この内容で載せる');
+    expect(button('もう一句')).toBeDisabled();
+    expect(button('一句詠む')).toBeDisabled();
+    await sending.answer(failure(422, 'forbidden_word', '載せられない言葉が含まれています。'));
+    await settle();
+    expect(screen.getByText('載せられない言葉が含まれています。')).toBeInTheDocument();
+    expect(button('もう一句')).toBeEnabled();
+    expect(button('一句詠む')).toBeEnabled();
+  });
+
+  it('印をもらう依頼は重ねない（前の印で載せた句を、取り下げられなくなるため）', async () => {
+    const me = later();
+    let isFirst = true;
+    const calls = stubFetch({
+      ...generate,
+      [LIST]: [200, { posts: [], hasMore: false }],
+      'GET me': () => {
+        if (!isFirst) return me.wait();
+        isFirst = false;
+        return failure(500, 'not_ready', 'x');
+      },
+      'POST posts': DONE,
+    });
+    await compose();
+    await click('みんなの辞世の句');
+    await click('句を詠む');
+    await click('ギャラリーに載せる');
+    await click('この内容で載せる');
+    expect(calls.filter(({ path }) => path === 'me')).toHaveLength(2);
+    expect(calls.some(({ path }) => path === 'posts')).toBe(false);
+    await me.answer([200, { cheered: [] }]);
+    await settle();
+    expect(calls.at(-1)!.path).toBe('posts');
+  });
+
   it('新しい句ができたら、また初めから載せられる', async () => {
     let count = 0;
     stubFetch({
@@ -256,6 +306,24 @@ describe('句を待つ間に、ほかの画面を開いたとき', () => {
     // 見たあとは、もう知らせない
     await click('みんなの辞世の句');
     expect(screen.getByText('句ができました。')).toHaveClass('visually-hidden');
+  });
+
+  it('ギャラリーの失敗も、同じお知らせの場所に並べて、重ならないようにする', async () => {
+    const verse = later();
+    stubFetch({
+      ...ME,
+      [LIST]: [200, { posts: [post('甲')], hasMore: false }],
+      'POST posts/甲/cheer': failure(404, 'not_found', 'この句は、もう見られません。'),
+      'POST /api/generate': verse.wait,
+    });
+    await compose();
+    await click('みんなの辞世の句');
+    fireEvent.click(card('甲の句').getByRole('button', { name: /あっぱれ/ }));
+    await settle();
+    const notice = screen.getByText('句を詠んでいます…').closest('.notice');
+    expect(notice).toContainElement(screen.getByText('この句は、もう見られません。'));
+    await click('句を詠む');
+    expect(screen.queryByText('この句は、もう見られません。')).toBeNull();
   });
 
   it('失敗も知らせる', async () => {
@@ -450,6 +518,21 @@ describe('自分が載せた句', () => {
     expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: 'posts/乙' });
     expect(screen.queryByText('乙の句')).toBeNull();
     expect(screen.getByText('甲の句')).toBeInTheDocument();
+  });
+
+  it('すでに消えていた句は、伝えてから一覧から除く', async () => {
+    stubFetch({
+      ...ME,
+      'GET mine': [200, { posts: [{ ...post('甲'), status: 'visible' }] }],
+      'DELETE posts/甲': failure(404, 'not_found', 'この句は、もう見られません。'),
+    });
+    await open();
+    fireEvent.click(screen.getByText('このアプリについて'));
+    await click('自分が載せた句を見る');
+    await click('取り下げる');
+    await click('取り下げて消す');
+    expect(screen.queryByText('甲の句')).toBeNull();
+    expect(screen.getByText('この句は、もう見られません。')).toBeInTheDocument();
   });
 
   it('なければ、同じブラウザで載せた句だけが出ると伝える', async () => {
