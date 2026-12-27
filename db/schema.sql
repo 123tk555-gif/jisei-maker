@@ -52,6 +52,7 @@ create table if not exists gallery_removed (
 
 -- 回数を数えるための、接続元のハッシュと時刻
 create table if not exists gallery_hits (
+  id bigint generated always as identity primary key,
   action text not null,
   source_hash text not null,
   hit_at timestamptz not null default now()
