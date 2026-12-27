@@ -11,8 +11,6 @@ import { isSameText, keyedHash } from './signed-token.js';
 
 const PAGE_SIZE = 20;
 const MAX_PAGE = 25;
-/** 「自分が載せた句」で見せる数 */
-const MINE_MAX_COUNT = 100;
 
 const ORDERS: Record<GallerySort, string> = {
   new: 'created_at desc, id',
@@ -67,7 +65,7 @@ export async function listPosts(search: string, secret: string): Promise<Gallery
   return { posts, hasMore: rows.length > PAGE_SIZE && page < MAX_PAGE };
 }
 
-/** 自分が載せた句を、隠れたものも含めて返す。見られない顔の URL は付けない */
+/** 自分が載せた句を、隠れたものも含めてすべて返す。見られない顔の URL は付けない */
 export async function listMine(
   author: string,
   secret: string,
@@ -75,8 +73,8 @@ export async function listMine(
 ): Promise<GalleryMineResponse> {
   const rows = await query<Row>(
     `select ${COLUMNS} from gallery_posts where author_hash = $1
-     order by created_at desc, id limit $2::int`,
-    [author, MINE_MAX_COUNT],
+     order by created_at desc, id`,
+    [author],
   );
   const posts = rows.map((row) => {
     const hasFace = row.hasFace && canSeeFaces && row.status === 'visible';

@@ -47,7 +47,17 @@ export async function publish(request: Request, secret: string): Promise<Gallery
       author,
     ],
   );
-  if (inserted.length > 0) return { id: ku.id, status: 'visible' };
+  if (inserted.length > 0) {
+    // 載せるのと取り下げが重なると、上の文が取り下げを見落とすことがあるので、確かめ直す
+    const withdrawn = await query(
+      `delete from gallery_posts
+       where id = $1 and exists (select 1 from gallery_removed where id = $1)
+       returning id`,
+      [ku.id],
+    );
+    if (withdrawn.length > 0) throw new AppError('invalid_gallery_token');
+    return { id: ku.id, status: 'visible' };
+  }
 
   const [existing] = await query<Pick<GalleryPostResponse, 'status'>>(
     'select status from gallery_posts where id = $1',
