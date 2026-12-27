@@ -53,6 +53,7 @@ describe('AI が作った句の確かめ', () => {
     ['13 文字の行', { ...ku, lines: ['あ'.repeat(13)] }],
     ['空の行', { ...ku, lines: ['寝坊とは', ' '] }],
     ['知らない表情', { ...ku, expression: 'sleepy' }],
+    ['向きを変える文字', { ...ku, lines: ['寝坊\u202eとは'] }],
     ['句でない', '寝坊とは'],
   ])('%sなら断る', (_, value) => {
     expect(parseKu(value, 'nobunaga')).toBeNull();
