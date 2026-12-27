@@ -3,30 +3,45 @@ import { AppError } from './errors.js';
 import { keyedHash } from './signed-token.js';
 
 /** 接続元ごとの、10 分あたりの上限 */
-const LIMITS = { post: 60, cheer: 600, report: 30 };
+const LIMITS = { post: 60, cheer: 600, report: 30, admin: 5 };
 const READ_LIMIT = 300;
 const WINDOW_MS = 10 * 60_000;
 /** 覚えておく接続元の数。超えたら、初めから数え直す */
 const MAX_SOURCES = 10_000;
 
-/** 上限に達していれば断る。ついでに、保存の期限が過ぎたものを片付ける */
+/**
+ * 上限に達していれば断る。ついでに、保存の期限が過ぎたものを片付ける。
+ * 1 つの文で数えて入れると、同時に進むほかの依頼を見落とすので、先に入れてから別の文で数える
+ */
 export async function countHit(action: keyof typeof LIMITS, request: Request, secret: string) {
-  const counted = await query(
+  const source = keyedHash('source', sourceOf(request), secret);
+  const [hit] = await query<{ id: string }>(
     `with old_hits as (
        delete from gallery_hits where hit_at < now() - interval '24 hours'
      ), old_removed as (
        delete from gallery_removed where removed_at < now() - interval '2 hours'
      )
-     insert into gallery_hits (action, source_hash)
-     select $1, $2 where (
-       select count(*) from gallery_hits
-       where action = $1 and source_hash = $2 and hit_at > now() - interval '10 minutes'
-     ) < $3::int
-     returning 1`,
-    [action, keyedHash('source', sourceOf(request), secret), LIMITS[action]],
+     insert into gallery_hits (action, source_hash) values ($1, $2) returning id::text`,
+    [action, source],
   );
-  if (counted.length === 0) throw new AppError('busy');
+  // 断った回は残さない。残すと、待たずに試すたびに、待つ時間が延びてしまう
+  const rejected = await query(
+    `delete from gallery_hits where id = $1::bigint and (
+       select count(*) from gallery_hits
+       where action = $2 and source_hash = $3 and hit_at > now() - interval '10 minutes'
+     ) > $4::int
+     returning 1`,
+    [hit!.id, action, source, LIMITS[action]],
+  );
+  if (rejected.length > 0) throw new AppError('busy');
 }
+
+/** この接続元の回数を、数えなかったことにする */
+export const clearHits = (action: keyof typeof LIMITS, request: Request, secret: string) =>
+  query('delete from gallery_hits where action = $1 and source_hash = $2', [
+    action,
+    keyedHash('source', sourceOf(request), secret),
+  ]);
 
 const reads = new Map<string, { count: number; resetAt: number }>();
 

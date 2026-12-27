@@ -1,4 +1,6 @@
 -- ギャラリーの表。何度流しても壊れないように書く（npm run db:migrate）
+-- 本番の表はまだ作っていない（2026-12-27 時点）ので、作る文に直接足してよい。
+-- 作ったあとは、create table if not exists では列が増えないので、alter table ... add column if not exists で足す
 
 create table if not exists gallery_posts (
   id uuid primary key,
@@ -37,6 +39,13 @@ create table if not exists gallery_reports (
   primary key (post_id, visitor_hash)
 );
 
+-- 管理者の操作の記録。句の中身は残さない
+create table if not exists gallery_admin_log (
+  acted_at timestamptz not null default now(),
+  action text not null,
+  post_id uuid not null
+);
+
 -- 取り下げた・消した句の番号。掲載券の期限が切れるまで、載せ直しを断る
 create table if not exists gallery_removed (
   id uuid primary key,
@@ -45,6 +54,7 @@ create table if not exists gallery_removed (
 
 -- 回数を数えるための、接続元のハッシュと時刻
 create table if not exists gallery_hits (
+  id bigint generated always as identity primary key,
   action text not null,
   source_hash text not null,
   hit_at timestamptz not null default now()

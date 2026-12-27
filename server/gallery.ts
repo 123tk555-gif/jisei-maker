@@ -2,31 +2,12 @@ import type { GalleryMeResponse } from '../shared/schema.js';
 import { AppError, jsonResponse, respond } from './errors.js';
 import { isGalleryEnabled, readGallerySecret } from './gallery-config.js';
 import { listMine, listPosts, readFace } from './gallery-list.js';
+import { ADMIN_ROUTES } from './gallery-admin.js';
 import { publish } from './gallery-post.js';
 import { cheer, listCheered, report, uncheer, withdraw } from './gallery-reaction.js';
+import { ANY_ID, ID, jpegResponse, postId, type Context, type Route } from './gallery-route.js';
 import { countHit, countRead } from './rate-limit.js';
 import { newVisitorCookie, readVisitor, requireVisitorHash } from './visitor.js';
-
-interface Context {
-  request: Request;
-  secret: string;
-  search: string;
-  /** 道の中の、句の番号など */
-  params: Record<string, string>;
-}
-
-interface Route {
-  method: 'GET' | 'POST' | 'DELETE';
-  /** `/gallery-api/` の後ろの道 */
-  path: RegExp;
-  handle: (context: Context) => Promise<Response>;
-  /** ギャラリーを止めている間も受け付ける */
-  worksWhenStopped?: true;
-}
-
-const ID = '(?<id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})';
-/** 句の番号の形でないものは、データベースに渡さず「ない句」とする */
-const ANY_ID = '(?<id>[^/]+)';
 
 const ROUTES: Route[] = [
   { method: 'GET', path: /^me$/, handle: describeMe },
@@ -65,6 +46,7 @@ const ROUTES: Route[] = [
     handle: react('cheer', uncheer),
   },
   { method: 'POST', path: new RegExp(`^posts/${ANY_ID}/report$`), handle: react('report', report) },
+  ...ADMIN_ROUTES,
 ];
 
 export function handleGallery(request: Request): Promise<Response> {
@@ -108,8 +90,7 @@ async function showFace({ search, params, secret }: Context) {
   // 余分な指定で配信の控えをよけられないようにする
   if (search) throw new AppError('not_found');
   const face = await readFace(params.id!, params.signature!, secret);
-  const headers = { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff' };
-  return cacheable(new Response(new Uint8Array(face), { headers }), 'max-age=300, s-maxage=300');
+  return jpegResponse(face, 'public, max-age=300, s-maxage=300');
 }
 
 /** あっぱれや通報を、利用者の印と回数を確かめてから行う */
@@ -123,11 +104,6 @@ function react<T>(
     await countHit(action, context.request, context.secret);
     return jsonResponse(await change(id, visitor));
   };
-}
-
-function postId({ params }: Context): string {
-  if (!new RegExp(`^${ID}$`).test(params.id!)) throw new AppError('not_found');
-  return params.id!;
 }
 
 function cacheable(response: Response, policy: string) {

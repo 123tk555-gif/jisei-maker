@@ -76,6 +76,16 @@ export interface GalleryPost {
 export type GallerySort = 'new' | 'cheers';
 export type GalleryListResponse = { posts: GalleryPost[]; hasMore: boolean };
 export type GalleryMineResponse = { posts: (GalleryPost & { status: GalleryStatus })[] };
+/** 管理者の一覧。flagged は、通報された句と隠れた句 */
+export type AdminView = 'flagged' | 'all';
+export interface AdminPost extends GalleryPost {
+  status: GalleryStatus;
+  /** 管理者がまだ見ていない通報の数 */
+  reports: number;
+  /** 管理者が元に戻したことがあるか */
+  restored: boolean;
+}
+export type AdminListResponse = { posts: AdminPost[]; hasMore: boolean };
 /** 自分があっぱれを送った句の番号 */
 export type GalleryMeResponse = { cheered: string[] };
 export type GalleryCheerResponse = { cheered: boolean; cheers: number };

@@ -18,5 +18,7 @@ export const ERROR_CODES = [
   'wrong_origin',
   'invalid_query',
   'not_found',
+  'wrong_password',
+  'admin_required',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
