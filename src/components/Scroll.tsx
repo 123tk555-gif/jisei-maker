@@ -142,7 +142,9 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
           </p>
           <p role="status">
             {prepared.file !== file &&
-              '顔が入るなどして、画像が新しくなりました。もう一度「X にポスト」を押してください。'}
+              (prepared.isCopied
+                ? '顔が入るなどして、画像が新しくなりました。もう一度「X にポスト」を押してください。端末に残した画像があれば、残し直してください。'
+                : '顔が入るなどして、画像が新しくなりました。もう一度、画像を端末に残してください。')}
           </p>
           <a
             href={buildXPostUrl(personaId, lines)}
