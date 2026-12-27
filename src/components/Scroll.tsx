@@ -8,7 +8,7 @@ import {
   scrollText,
   type ScrollContent,
 } from '../lib/scroll';
-import { canShare, saveImage, shareImage } from '../lib/share';
+import { buildXPostUrl, canShare, copyImage, saveImage, shareImage } from '../lib/share';
 
 /** 字体をこれより長く待つなら、先に端末の字体で描く */
 const FONT_TIMEOUT_MS = 8_000;
@@ -33,6 +33,9 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
   const [isSharing, setIsSharing] = useState(false);
   /** 共有に失敗した句。待つ間に顔が届いて画像が変わっても、失敗を伝えられるように句で覚える */
   const [unsharedLines, setUnsharedLines] = useState<string[] | null>(null);
+
+  /** X に付ける画像を渡し終えた。どの画像を渡したかを覚え、画像が変わったら案内を消す */
+  const [handed, setHanded] = useState<{ file: File; isCopied: boolean } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -84,6 +87,12 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
     if (!isDone) setUnsharedLines(lines);
   };
 
+  const prepareXPost = async (target: File) => {
+    const isCopied = await copyImage(target);
+    if (!isCopied) saveImage(target);
+    setHanded({ file: target, isCopied });
+  };
+
   return (
     <section className="scroll" aria-label="できた掛け軸">
       <canvas
@@ -115,10 +124,34 @@ export function Scroll({ personaId, lines, face }: ScrollProps) {
           共有する
         </button>
       )}
+      <button type="button" disabled={!file} onClick={() => file && void prepareXPost(file)}>
+        X にポスト
+      </button>
+      {file && handed?.file === file && (
+        <div className="x-guide">
+          <p id="x-guide">
+            {handed.isCopied
+              ? '画像をコピーしました。投稿画面の文章の欄を長押しし（パソコンでは Ctrl か ⌘ と V）、「貼り付け」を選んでください。貼り付けられないときは、「画像を保存」をしてから、投稿画面の画像のボタンで選んでください。'
+              : '画像を保存しました。投稿画面の画像のボタンから、保存した画像を選んでください。'}
+          </p>
+          <a
+            href={buildXPostUrl(personaId, lines)}
+            target="_blank"
+            rel="noreferrer"
+            aria-describedby="x-guide"
+            // 押したあと、続けて開けるようにする
+            ref={focusOnMount}
+          >
+            X の投稿画面を開く
+          </a>
+        </div>
+      )}
       <p role="status">{message}</p>
     </section>
   );
 }
+
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 const wait = (ms: number) =>
   new Promise<false>((resolve) => window.setTimeout(() => resolve(false), ms));
