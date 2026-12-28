@@ -80,7 +80,7 @@ describe('載せる', () => {
     await compose();
     await click('ギャラリーに載せる');
     const form = within(screen.getByRole('form', { name: 'ギャラリーに載せる' }));
-    expect(form.getByText(/受講生のだれからも見えます/)).toBeInTheDocument();
+    expect(form.getByText(/URL を知っている人のだれからも見えます/)).toBeInTheDocument();
     expect(form.getByText(/句から伝わることがあります/)).toBeInTheDocument();
     expect(form.getByRole('checkbox', { name: /出来事も見せる/ })).not.toBeChecked();
     expect(calls.some(({ path }) => path === 'posts')).toBe(false);
@@ -551,7 +551,8 @@ describe('このアプリについて', () => {
     const about = screen.getByText('このアプリについて').closest('details')!;
     for (const text of [
       /載せないかぎり.*保存しません/,
-      /講座が終わったら/,
+      /URL を知っている人のだれからも見えます/,
+      /提出の確認が終わったら、すべて消します/,
       /Cookie/,
       /IP アドレス/,
       /個人情報/,
