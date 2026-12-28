@@ -265,6 +265,12 @@ describe('Google に送る中身', () => {
     expect(instruction).toContain(voice);
   });
 
+  it.each(['hideyoshi', 'saigo', 'hokusai'])('%s は、形を崩して詠ませる', async (personaId) => {
+    fetchMock.mockResolvedValueOnce(aiReply(KU));
+    await POST(post({ worry: WORRY, personaId }));
+    expect((await sentBody()).body.system_instruction).toContain('五七五は守らず');
+  });
+
   it('利用者の言葉は題材として渡し、指示文には混ぜない', async () => {
     fetchMock.mockResolvedValueOnce(aiReply(KU));
     const previousLines = ['前の句その一', '前の句その二'];
