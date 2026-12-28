@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../api/generate.js';
+import { PERSONA_IDS } from '../shared/personas.js';
 import { handleGenerate } from './generate.js';
 
 const WORRY = '寝坊して遅刻した';
@@ -265,14 +266,11 @@ describe('Google に送る中身', () => {
     expect(instruction).toContain(voice);
   });
 
-  it.each(['hideyoshi', 'saigo', 'hokusai'])(
-    '%s は、特徴を思いきり誇張して詠ませる',
-    async (personaId) => {
-      fetchMock.mockResolvedValueOnce(aiReply(KU));
-      await POST(post({ worry: WORRY, personaId }));
-      expect((await sentBody()).body.system_instruction).toContain('思いきり誇張');
-    },
-  );
+  it.each(PERSONA_IDS)('%s は、特徴を思いきり誇張して詠ませる', async (personaId) => {
+    fetchMock.mockResolvedValueOnce(aiReply(KU));
+    await POST(post({ worry: WORRY, personaId }));
+    expect((await sentBody()).body.system_instruction).toContain('思いきり誇張');
+  });
 
   it('利用者の言葉は題材として渡し、指示文には混ぜない', async () => {
     fetchMock.mockResolvedValueOnce(aiReply(KU));
