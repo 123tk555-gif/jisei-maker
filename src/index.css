@@ -112,6 +112,13 @@ fieldset {
   gap: 0.5rem;
 }
 
+/* 9 人を 3 列 × 3 段にそろえる */
+@media (min-width: 40rem) {
+  .personas {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .persona {
   display: flex;
   gap: 0.5rem;

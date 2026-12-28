@@ -13,9 +13,14 @@ const EXPRESSION_LOOKS: Record<Expression, string> = {
 
 const NAMES: Record<PersonaId, string> = {
   nobunaga: '織田信長',
+  hideyoshi: '豊臣秀吉',
   ieyasu: '徳川家康',
   ryoma: '坂本龍馬',
+  saigo: '西郷隆盛',
   basho: '松尾芭蕉',
+  hokusai: '葛飾北斎',
+  murasaki: '紫式部',
+  sei: '清少納言',
 };
 
 export function buildPortraitInstruction(personaId: PersonaId, expression: Expression): string {
