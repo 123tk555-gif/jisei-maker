@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as GENERATE } from '../api/generate.js';
 import { POST } from '../api/portrait.js';
+import { PERSONA_IDS, PERSONA_NAMES } from '../shared/personas.js';
 import { signPortraitToken } from './portrait-token.js';
 import { handlePortrait } from './portrait.js';
 
@@ -122,6 +123,27 @@ describe('顔を返す', () => {
     expect(texts[0]).toContain('高笑い');
     expect(texts[0]).not.toContain(VERSE[0]);
     expect(JSON.parse(texts[1]!)).toEqual({ 句: VERSE });
+  });
+
+  it('どの人物にも、それぞれの基準の絵がある', async () => {
+    const images = new Set<string>();
+    for (const personaId of PERSONA_IDS) {
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValueOnce(aiImage());
+      const portraitToken = signPortraitToken(
+        { id: ID, lines: VERSE, personaId, expression: 'laughing' },
+        SECRET,
+      );
+      expect((await POST(post({ portraitToken }))).status).toBe(200);
+      const [input, init] = fetchMock.mock.calls[0]!;
+      const { input: parts } = (await new Request(input, init).json()) as {
+        input: { type: string; text?: string; data?: string }[];
+      };
+      expect(parts[0]!.text).toContain(PERSONA_NAMES[personaId].replace('（風）', ''));
+      images.add(parts.find(({ type }) => type === 'image')!.data!);
+    }
+    expect(PERSONA_IDS).toHaveLength(9);
+    expect(images.size).toBe(9);
   });
 });
 

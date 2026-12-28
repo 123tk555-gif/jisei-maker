@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PersonaId } from '../../shared/personas';
 import { drawScroll, SCROLL_HEIGHT, SCROLL_WIDTH, scrollText } from './scroll';
 
 /** 字と絵が、どこに描かれたかだけを覚える */
@@ -26,6 +27,20 @@ function createContext() {
 const verse = { personaId: 'nobunaga' as const, lines: ['寝坊とは', '天下を夢に', '見た証'] };
 const face = { width: 864, height: 1152 } as HTMLImageElement;
 const DISCLAIMER = 'AI が作った創作です。実在の人物の発言ではありません。';
+
+it.each([
+  ['hideyoshi', '豊臣秀吉（風）', '秀吉印'],
+  ['saigo', '西郷隆盛（風）', '西郷印'],
+  ['hokusai', '葛飾北斎（風）', '北斎印'],
+  ['murasaki', '紫式部（風）', '式部印'],
+  ['sei', '清少納言（風）', '納言印'],
+] as [PersonaId, string, string][])('%s の名前と落款を描く', (personaId, name, seal) => {
+  const { context, texts } = createContext();
+  drawScroll(context, { ...verse, personaId, face });
+  const all = texts.map(({ text }) => text).join('');
+  expect(all).toContain(name);
+  expect(all).toContain(seal);
+});
 
 describe.each([
   ['顔あり', face],

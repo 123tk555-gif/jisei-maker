@@ -65,6 +65,24 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('最初の画面', () => {
+  it('9 人から選べ、初めは信長が選ばれている', () => {
+    render(<App />);
+    const group = within(screen.getByRole('group', { name: '誰に詠んでもらう？' }));
+    const choices = group.getAllByRole('radio');
+    expect(choices.map((choice) => choice.closest('label')!.textContent)).toEqual([
+      '織田信長（風）豪快・強気',
+      '豊臣秀吉（風）陽気・名古屋弁',
+      '徳川家康（風）忍耐・教訓',
+      '坂本龍馬（風）前向き・土佐弁',
+      '西郷隆盛（風）おおらか・薩摩弁',
+      '松尾芭蕉（風）風流・五七五',
+      '葛飾北斎（風）短気・べらんめえ',
+      '紫式部（風）古風・おしとやか',
+      '清少納言（風）をかし・毒舌',
+    ]);
+    expect(choices[0]).toBeChecked();
+  });
+
   it('アプリの名前を見出しに出す', () => {
     render(<App />);
     expect(
