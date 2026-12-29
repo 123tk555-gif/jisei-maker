@@ -191,8 +191,15 @@ export function App() {
           <p role="status" className={isComposing || isUnseen ? undefined : 'visually-hidden'}>
             {progress}
           </p>
-          <p role="alert">{error}</p>
-          {error && <HelplineNote />}
+          {/* 相談先も、エラーの文と一緒に読み上げさせる */}
+          <div role="alert">
+            {error && (
+              <>
+                <p>{error}</p>
+                <HelplineNote />
+              </>
+            )}
+          </div>
           {message && <p role="alert">{message}</p>}
         </div>
       </main>

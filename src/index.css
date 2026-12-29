@@ -87,6 +87,11 @@ form > input[aria-invalid='true'] {
   font-weight: 700;
 }
 
+[role='alert'] .note {
+  color: var(--ink);
+  font-weight: 400;
+}
+
 .problem:empty,
 [role='alert']:empty,
 [role='status']:empty {
