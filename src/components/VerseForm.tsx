@@ -11,9 +11,14 @@ const EXAMPLES = [
 
 const TONES: Record<PersonaId, string> = {
   nobunaga: '豪快・強気',
+  hideyoshi: '陽気・名古屋弁',
   ieyasu: '忍耐・教訓',
   ryoma: '前向き・土佐弁',
+  saigo: 'おおらか・薩摩弁',
   basho: '風流・五七五',
+  hokusai: '短気・べらんめえ',
+  murasaki: '古風・おしとやか',
+  sei: 'をかし・毒舌',
 };
 
 interface VerseFormProps {

@@ -65,6 +65,24 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('最初の画面', () => {
+  it('9 人から選べ、初めは信長が選ばれている', () => {
+    render(<App />);
+    const group = within(screen.getByRole('group', { name: '誰に詠んでもらう？' }));
+    const choices = group.getAllByRole('radio');
+    expect(choices.map((choice) => choice.closest('label')!.textContent)).toEqual([
+      '織田信長（風）豪快・強気',
+      '豊臣秀吉（風）陽気・名古屋弁',
+      '徳川家康（風）忍耐・教訓',
+      '坂本龍馬（風）前向き・土佐弁',
+      '西郷隆盛（風）おおらか・薩摩弁',
+      '松尾芭蕉（風）風流・五七五',
+      '葛飾北斎（風）短気・べらんめえ',
+      '紫式部（風）古風・おしとやか',
+      '清少納言（風）をかし・毒舌',
+    ]);
+    expect(choices[0]).toBeChecked();
+  });
+
   it('アプリの名前を見出しに出す', () => {
     render(<App />);
     expect(
@@ -282,6 +300,20 @@ describe('深刻な悩み', () => {
     expect(care.getByRole('link', { name: '0120-279-338' })).toBeInTheDocument();
     expect(calls).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'できた掛け軸' })).toBeNull();
+  });
+
+  it('見分ける前に失敗したときも、相談先を添え、読み上げでも伝える。頼み直したら消す', async () => {
+    render(<App />);
+    const notice = within(screen.getByRole('alert'));
+    expect(notice.queryByRole('link')).toBeNull();
+    submit();
+    await calls[0]!.reply(502, failed('ai_unavailable', 'もう一度お試しください。'));
+    expect(notice.getByRole('link', { name: '0120-061-338' })).toHaveAttribute(
+      'href',
+      'tel:0120061338',
+    );
+    submit();
+    expect(notice.queryByRole('link')).toBeNull();
   });
 
   it('次の出来事を書いている途中でも、見落とさないよう案内へ移る', async () => {

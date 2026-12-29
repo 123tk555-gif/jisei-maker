@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PersonaId } from './personas.js';
 import { generateRequestSchema, parseKu } from './schema.js';
 
 const valid = { worry: '寝坊した', personaId: 'nobunaga' };
@@ -27,8 +28,12 @@ describe('句を作る依頼', () => {
     expect(accepts({ ...valid, worry: '😴'.repeat(61) })).toBe(false);
   });
 
+  it.each(['hideyoshi', 'saigo', 'hokusai', 'murasaki', 'sei'])('%s も選べる', (personaId) => {
+    expect(accepts({ ...valid, personaId })).toBe(true);
+  });
+
   it('いない人物は断る', () => {
-    expect(accepts({ ...valid, personaId: 'hideyoshi' })).toBe(false);
+    expect(accepts({ ...valid, personaId: 'yoshitsune' })).toBe(false);
     expect(accepts({ ...valid, personaId: 'toString' })).toBe(false);
   });
 
@@ -57,6 +62,13 @@ describe('AI が作った句の確かめ', () => {
     ['句でない', '寝坊とは'],
   ])('%sなら断る', (_, value) => {
     expect(parseKu(value, 'nobunaga')).toBeNull();
+  });
+
+  it('北斎は、1 行でも 4 行でも受け取る', () => {
+    for (const count of [1, 2, 3, 4]) {
+      const reply = { ...ku, lines: Array(count).fill('べらぼうめ') };
+      expect(parseKu(reply, 'hokusai' as PersonaId)).toEqual(reply);
+    }
   });
 
   it('芭蕉は 3 行だけを受け取る', () => {

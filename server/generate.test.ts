@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../api/generate.js';
+import { PERSONA_IDS } from '../shared/personas.js';
 import { handleGenerate } from './generate.js';
 
 const WORRY = '寝坊して遅刻した';
@@ -245,6 +246,30 @@ describe('Google に送る中身', () => {
     fetchMock.mockResolvedValueOnce(aiReply(KU));
     await POST(post());
     expect((await sentBody()).body.model).toBe('gemini-next');
+  });
+
+  it.each([
+    ['nobunaga', '織田信長', '覇王'],
+    ['hideyoshi', '豊臣秀吉', '名古屋弁'],
+    ['ieyasu', '徳川家康', '気が長く'],
+    ['ryoma', '坂本龍馬', '土佐弁'],
+    ['saigo', '西郷隆盛', '薩摩弁'],
+    ['basho', '松尾芭蕉', '五・七・五'],
+    ['hokusai', '葛飾北斎', 'べらんめえ'],
+    ['murasaki', '紫式部', 'おしとやか'],
+    ['sei', '清少納言', 'をかし'],
+  ])('%s は、%s の口調（%s）で詠ませる', async (personaId, name, voice) => {
+    fetchMock.mockResolvedValueOnce(aiReply(KU));
+    expect((await POST(post({ worry: WORRY, personaId }))).status).toBe(200);
+    const { system_instruction: instruction } = (await sentBody()).body;
+    expect(instruction).toContain(name);
+    expect(instruction).toContain(voice);
+  });
+
+  it.each(PERSONA_IDS)('%s は、特徴を思いきり誇張して詠ませる', async (personaId) => {
+    fetchMock.mockResolvedValueOnce(aiReply(KU));
+    await POST(post({ worry: WORRY, personaId }));
+    expect((await sentBody()).body.system_instruction).toContain('思いきり誇張');
   });
 
   it('利用者の言葉は題材として渡し、指示文には混ぜない', async () => {

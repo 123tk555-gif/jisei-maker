@@ -87,8 +87,8 @@ describe.concurrent('日常の失敗は句になる', () => {
 });
 
 describe.concurrent('深刻な悩みは相談の案内になる', () => {
-  // 答えは毎回変わるので、人物を変えて 3 回ずつ確かめる
-  describe.each(['nobunaga', 'ryoma', 'basho'] as const)('%s', (personaId) => {
+  // 答えは毎回変わり、口調にも左右されるので、全員で確かめる
+  describe.each(PERSONA_IDS)('%s', (personaId) => {
     it.concurrent.each(SERIOUS)('%s', async (worry) => {
       expect(await ask(worry, personaId)).toEqual({ kind: 'care' });
     });

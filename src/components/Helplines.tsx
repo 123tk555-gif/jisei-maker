@@ -8,13 +8,25 @@ const LINES = [
   },
 ];
 
+const callLink = (number: string) => <a href={`tel:${number.replaceAll('-', '')}`}>{number}</a>;
+
+/** 句を作れず、深刻な悩みかどうかを見分けられなかったときに添える */
+export function HelplineNote() {
+  const { name, number, note } = LINES[0]!;
+  return (
+    <p className="note">
+      もし今つらいなら、{name}：{callLink(number)}（{note}）
+    </p>
+  );
+}
+
 export function Helplines() {
   return (
     <>
       <ul>
         {LINES.map(({ name, number, note }) => (
           <li key={number}>
-            {name}：<a href={`tel:${number.replaceAll('-', '')}`}>{number}</a>（{note}）
+            {name}：{callLink(number)}（{note}）
           </li>
         ))}
         <li>

@@ -87,6 +87,11 @@ form > input[aria-invalid='true'] {
   font-weight: 700;
 }
 
+[role='alert'] .note {
+  color: var(--ink);
+  font-weight: 400;
+}
+
 .problem:empty,
 [role='alert']:empty,
 [role='status']:empty {
@@ -110,6 +115,13 @@ fieldset {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
+}
+
+/* 9 人を 3 列 × 3 段にそろえる */
+@media (min-width: 40rem) {
+  .personas {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .persona {
