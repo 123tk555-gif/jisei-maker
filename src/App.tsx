@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GenerateRequest } from '../shared/schema';
 import { About } from './components/About';
 import { Gallery } from './components/Gallery';
-import { Helplines } from './components/Helplines';
+import { HelplineNote, Helplines } from './components/Helplines';
 import { MyPosts } from './components/MyPosts';
 import { PublishForm } from './components/PublishForm';
 import { Scroll } from './components/Scroll';
@@ -192,6 +192,7 @@ export function App() {
             {progress}
           </p>
           <p role="alert">{error}</p>
+          {error && <HelplineNote />}
           {message && <p role="alert">{message}</p>}
         </div>
       </main>
