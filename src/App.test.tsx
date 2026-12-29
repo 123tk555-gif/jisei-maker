@@ -302,6 +302,20 @@ describe('深刻な悩み', () => {
     expect(screen.queryByRole('region', { name: 'できた掛け軸' })).toBeNull();
   });
 
+  it('見分ける前に失敗したときも、相談先を添える。頼み直したら消す', async () => {
+    render(<App />);
+    const notice = within(screen.getByRole('alert').parentElement!);
+    expect(notice.queryByRole('link')).toBeNull();
+    submit();
+    await calls[0]!.reply(502, failed('ai_unavailable', 'もう一度お試しください。'));
+    expect(notice.getByRole('link', { name: '0120-061-338' })).toHaveAttribute(
+      'href',
+      'tel:0120061338',
+    );
+    submit();
+    expect(notice.queryByRole('link')).toBeNull();
+  });
+
   it('次の出来事を書いている途中でも、見落とさないよう案内へ移る', async () => {
     render(<App />);
     submit();
