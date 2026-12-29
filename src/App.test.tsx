@@ -302,9 +302,9 @@ describe('深刻な悩み', () => {
     expect(screen.queryByRole('region', { name: 'できた掛け軸' })).toBeNull();
   });
 
-  it('見分ける前に失敗したときも、相談先を添える。頼み直したら消す', async () => {
+  it('見分ける前に失敗したときも、相談先を添え、読み上げでも伝える。頼み直したら消す', async () => {
     render(<App />);
-    const notice = within(screen.getByRole('alert').parentElement!);
+    const notice = within(screen.getByRole('alert'));
     expect(notice.queryByRole('link')).toBeNull();
     submit();
     await calls[0]!.reply(502, failed('ai_unavailable', 'もう一度お試しください。'));
