@@ -2,8 +2,8 @@
 
 | 項目   | 内容                                                                                             |
 | ------ | ------------------------------------------------------------------------------------------------ |
-| 版     | 1.0                                                                                              |
-| 更新日 | 2026 年 12 月 27 日                                                                              |
+| 版     | 1.1                                                                                              |
+| 更新日 | 2026 年 12 月 30 日                                                                              |
 | 対象   | このアプリを直す人、作りを知りたい講師・受講生                                                   |
 | 関連   | [要件定義書](requirements.md)・[テスト結果レポート](test-report.md)・[操作マニュアル](manual.md) |
 
@@ -36,13 +36,16 @@ flowchart LR
 
 ### 使った技術
 
-| 部分         | 技術                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| 画面         | React 19、TypeScript、Vite。掛け軸は Canvas                                              |
-| サーバー     | Vercel Functions（Node.js 24）、zod（入力と AI の返事の確かめ）、sharp（顔の縮小）       |
-| AI           | Gemini。文章は `gemini-3.8-flash`、画像は `gemini-nano-banana-3`（環境変数で変えられる） |
-| データベース | Neon（Postgres）の無料枠。HTTP でつなぐ                                                  |
-| テスト       | Vitest、Testing Library、PGlite（メモリーの中で動く Postgres）                           |
+| 部分         | 技術                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| 画面         | React 19、TypeScript、Vite。掛け軸は Canvas                                                         |
+| 字体         | Yuji Syuku（見出しと掛け軸）、しっぽり明朝（Yuji Syuku を使えないときの代わり）。アプリと一緒に配る |
+| サーバー     | Vercel Functions（Node.js 24）、zod（入力と AI の返事の確かめ）、sharp（顔の縮小）                  |
+| AI           | Gemini。文章は `gemini-3.8-flash`、画像は `gemini-nano-banana-3`（環境変数で変えられる）            |
+| データベース | Neon（Postgres）の無料枠。HTTP でつなぐ                                                             |
+| テスト       | Vitest、Testing Library、PGlite（メモリーの中で動く Postgres）                                      |
+| コードの点検 | ESLint（書き方）、Prettier（書式）、TypeScript（型）                                                |
+| 自動の確かめ | GitHub Actions。PR と `main` の変更のたびに、書式・書き方・型・テスト・ビルドを流す                 |
 
 ## 2. フォルダの分け方
 
